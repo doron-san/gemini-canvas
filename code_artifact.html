@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>マウス軌跡・リボン・筆致ジェネレーター</title>
+  <!-- Tailwind CSS の読み込み -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Inter & Noto Sans JP) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    /* 全体のフォントとスクロール防止 */
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0b0d13;
+      color: #f3f4f6;
+      touch-action: none;
+      user-select: none;
+    }
+
+    /* キャンバスを画面いっぱいに広げる */
+    #artCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    /* カスタムレンジスライダーの見た目調整 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.15);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+
+    /* トースト通知のアニメーション */
+    @keyframes fadeSlideUp {
+      0% { opacity: 0; transform: translate(-50%, 10px); }
+      15% { opacity: 1; transform: translate(-50%, 0); }
+      85% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -10px); }
+    }
+    .toast-animate {
+      animation: fadeSlideUp 2.4s ease forwards;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- メイン描画キャンバス -->
+  <canvas id="artCanvas"></canvas>
+
+  <!-- 左上：タイトル＆操作ガイド（描画を始めると控えめになる） -->
+  <div id="headerOverlay" class="pointer-events-none fixed top-4 left-4 z-10 transition-opacity duration-500">
+    <div class="bg-slate-900/75 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3 shadow-xl max-w-xs sm:max-w-sm">
+      <h1 class="text-sm sm:text-base font-bold tracking-wide text-white flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+        リボン・筆致ジェネレーター
+      </h1>
+      <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+        画面をドラッグ（またはホバー）して描きます。動かす速さや角度によって線の太さやリボン幅が変化します。
+      </p>
+    </div>
+  </div>
+
+  <!-- 右上：パネル開閉＆クイックアクションボタン -->
+  <div class="fixed top-4 right-4 z-20 flex items-center gap-2">
+    <button id="togglePanelBtn" type="button" title="設定パネルの開閉"
+      class="bg-slate-900/80 hover:bg-slate-800/90 active:scale-95 backdrop-blur-md border border-white/15 text-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium shadow-lg transition flex items-center gap-1.5">
+      <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+      </svg>
+      <span id="togglePanelText">設定を隠す</span>
+    </button>
+  </div>
+
+  <!-- コントロールパネル（モバイルでは下部、デスクトップでは右側に配置） -->
+  <aside id="controlPanel"
+    class="fixed bottom-3 left-3 right-3 sm:left-auto sm:top-16 sm:bottom-auto sm:right-4 sm:w-80 z-20 bg-slate-900/85 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl transition-all duration-300 max-h-[65vh] sm:max-h-[82vh] overflow-y-auto">
+    
+    <div class="space-y-4">
+      <!-- ブラシスタイル選択 -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">筆致・リボンモード</label>
+        <div class="grid grid-cols-2 gap-1.5" id="brushModeGroup">
+          <button type="button" data-mode="silk"
+            class="mode-btn active bg-sky-500/25 border-sky-400 text-sky-200 border rounded-xl py-2 px-2.5 text-xs font-medium transition text-center">
+            シルクリボン
+          </button>
+          <button type="button" data-mode="calligraphy"
+            class="mode-btn bg-white/5 hover:bg-white/10 border-white/10 text-slate-300 border rounded-xl py-2 px-2.5 text-xs font-medium transition text-center">
+            カリグラフィ筆
+          </button>
+          <button type="button" data-mode="neon"
+            class="mode-btn bg-white/5 hover:bg-white/10 border-white/10 text-slate-300 border rounded-xl py-2 px-2.5 text-xs font-medium transition text-center">
+            光の多重ライン
+          </button>
+          <button type="button" data-mode="petals"
+            class="mode-btn bg-white/5 hover:bg-white/10 border-white/10 text-slate-300 border rounded-xl py-2 px-2.5 text-xs font-medium transition text-center">
+            軌跡の幾何学片
+          </button>
+        </div>
+      </div>
+
+      <!-- カラーテーマ選択 -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">カラーパレット</label>
+        <div class="grid grid-cols-4 gap-1.5" id="colorThemeGroup">
+          <button type="button" data-theme="aurora"
+            class="theme-btn active ring-2 ring-sky-400 rounded-xl p-1.5 bg-white/5 hover:bg-white/10 transition flex flex-col items-center gap-1">
+            <span class="w-full h-3 rounded-md bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-500"></span>
+            <span class="text-[10px] text-slate-200">オーロラ</span>
+          </button>
+          <button type="button" data-theme="sunset"
+            class="theme-btn rounded-xl p-1.5 bg-white/5 hover:bg-white/10 transition flex flex-col items-center gap-1">
+            <span class="w-full h-3 rounded-md bg-gradient-to-r from-amber-400 via-rose-500 to-purple-600"></span>
+            <span class="text-[10px] text-slate-300">夕映え</span>
+          </button>
+          <button type="button" data-theme="sakura"
+            class="theme-btn rounded-xl p-1.5 bg-white/5 hover:bg-white/10 transition flex flex-col items-center gap-1">
+            <span class="w-full h-3 rounded-md bg-gradient-to-r from-pink-300 via-rose-400 to-amber-200"></span>
+            <span class="text-[10px] text-slate-300">桜霞</span>
+          </button>
+          <button type="button" data-theme="ink"
+            class="theme-btn rounded-xl p-1.5 bg-white/5 hover:bg-white/10 transition flex flex-col items-center gap-1">
+            <span class="w-full h-3 rounded-md bg-gradient-to-r from-slate-100 via-slate-400 to-slate-700"></span>
+            <span class="text-[10px] text-slate-300">水墨・銀</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- パラメータスライダー群 -->
+      <div class="space-y-3 pt-1 border-t border-white/10">
+        <!-- 基準サイズ -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">基本の太さ・幅</span>
+            <span id="baseWidthVal" class="text-sky-400 font-mono">28</span>
+          </div>
+          <input id="baseWidthSlider" type="range" min="4" max="80" value="28" class="w-full">
+        </div>
+
+        <!-- 速度反応（強弱のメリハリ） -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">速度による強弱変化</span>
+            <span id="velocityEffectVal" class="text-sky-400 font-mono">70%</span>
+          </div>
+          <input id="velocityEffectSlider" type="range" min="0" max="100" value="70" class="w-full">
+        </div>
+
+        <!-- 残像フェード（0なら永続描画） -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">残像の消える速さ</span>
+            <span id="fadeRateVal" class="text-sky-400 font-mono">0 (残す)</span>
+          </div>
+          <input id="fadeRateSlider" type="range" min="0" max="20" value="0" class="w-full">
+        </div>
+
+        <!-- 色相変化スピード -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">色の移ろい速度</span>
+            <span id="colorSpeedVal" class="text-sky-400 font-mono">45</span>
+          </div>
+          <input id="colorSpeedSlider" type="range" min="0" max="100" value="45" class="w-full">
+        </div>
+      </div>
+
+      <!-- トグルオプション -->
+      <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/10">
+        <label class="flex items-center justify-between bg-white/5 hover:bg-white/10 rounded-xl px-3 py-2 cursor-pointer transition">
+          <span class="text-xs text-slate-200">ホバーでも描く</span>
+          <input id="hoverDrawCheck" type="checkbox" class="accent-sky-400 w-4 h-4 rounded">
+        </label>
+        <label class="flex items-center justify-between bg-white/5 hover:bg-white/10 rounded-xl px-3 py-2 cursor-pointer transition">
+          <span class="text-xs text-slate-200">左右対称ミラー</span>
+          <input id="mirrorCheck" type="checkbox" class="accent-sky-400 w-4 h-4 rounded">
+        </label>
+      </div>
+
+      <!-- アクションボタン -->
+      <div class="grid grid-cols-3 gap-2 pt-1 border-t border-white/10">
+        <button id="bgToggleBtn" type="button"
+          class="bg-white/10 hover:bg-white/15 active:scale-95 text-slate-200 rounded-xl py-2 px-2 text-xs font-medium transition">
+          背景: 暗
+        </button>
+        <button id="clearBtn" type="button"
+          class="bg-rose-500/20 hover:bg-rose-500/30 active:scale-95 border border-rose-500/30 text-rose-200 rounded-xl py-2 px-2 text-xs font-medium transition">
+          クリア
+        </button>
+        <button id="saveBtn" type="button"
+          class="bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-semibold rounded-xl py-2 px-2 text-xs transition shadow-md shadow-sky-500/20">
+          PNG保存
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- カスタムメッセージ表示用コンテナ（alertの代替） -->
+  <div id="toastContainer" class="pointer-events-none fixed bottom-6 left-1/2 z-50"></div>
+
+  <script>
+    /**
+     * マウス軌跡・リボン・筆致ジェネレーター
+     * 物理的なバネ追従（スタビライザー）と速度・角度計算を用いて、
+     * 滑らかなリボン・筆致・多重ラインをリアルタイムに描画します。
+     */
+    (function () {
+      'use strict';
+
+      // DOM要素の取得
+      const canvas = document.getElementById('artCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const headerOverlay = document.getElementById('headerOverlay');
+      const controlPanel = document.getElementById('controlPanel');
+      const togglePanelBtn = document.getElementById('togglePanelBtn');
+      const togglePanelText = document.getElementById('togglePanelText');
+      const toastContainer = document.getElementById('toastContainer');
+
+      // コントロールUI要素
+      const modeButtons = document.querySelectorAll('.mode-btn');
+      const themeButtons = document.querySelectorAll('.theme-btn');
+      const baseWidthSlider = document.getElementById('baseWidthSlider');
+      const velocityEffectSlider = document.getElementById('velocityEffectSlider');
+      const fadeRateSlider = document.getElementById('fadeRateSlider');
+      const colorSpeedSlider = document.getElementById('colorSpeedSlider');
+      const hoverDrawCheck = document.getElementById('hoverDrawCheck');
+      const mirrorCheck = document.getElementById('mirrorCheck');
+      const bgToggleBtn = document.getElementById('bgToggleBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const saveBtn = document.getElementById('saveBtn');
+
+      // 値表示ラベル
+      const baseWidthVal = document.getElementById('baseWidthVal');
+      const velocityEffectVal = document.getElementById('velocityEffectVal');
+      const fadeRateVal = document.getElementById('fadeRateVal');
+      const colorSpeedVal = document.getElementById('colorSpeedVal');
+
+      // アプリケーションの状態管理
+      const state = {
+        mode: 'silk',          // 'silk' | 'calligraphy' | 'neon' | 'petals'
+        theme: 'aurora',       // 'aurora' | 'sunset' | 'sakura' | 'ink'
+        baseWidth: 28,
+        velocityEffect: 0.70,  // 0.0 〜 1.0
+        fadeRate: 0,           // 0 〜 20
+        colorSpeed: 45,        // 0 〜 100
+        hoverDraw: false,
+        mirror: false,
+        darkBg: true,
+        isPanelOpen: true,
+        hasDrawn: false
+      };
+
+      // ポインター・スタビライザー（筆先）の物理状態
+      const pointer = {
+        isDown: false,
+        hasPosition: false,
+        targetX: 0,
+        targetY: 0,
+        // 滑らかな曲線を作るための追従ポイント
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        prevX: 0,
+        prevY: 0,
+        prevAngle: 0,
+        prevHalfWidth: 0,
+        huePhase: 0,
+        stepCount: 0
+      };
+
+      // カラーパレット定義（HSLベースでなめらかに遷移させる）
+      const colorThemes = {
+        aurora: (phase, alpha) => {
+          const hue = 155 + Math.sin(phase) * 55 + Math.cos(phase * 0.4) * 25;
+          const light = 58 + Math.sin(phase * 1.7) * 12;
+          return `hsla(${hue.toFixed(1)}, 88%, ${light.toFixed(1)}%, ${alpha})`;
+        },
+        sunset: (phase, alpha) => {
+          const hue = 350 + Math.sin(phase) * 42; // 308〜392 (マゼンタ〜オレンジ〜ゴールド)
+          const light = 58 + Math.cos(phase * 1.3) * 12;
+          return `hsla(${(hue + 360) % 360}, 92%, ${light.toFixed(1)}%, ${alpha})`;
+        },
+        sakura: (phase, alpha) => {
+          const hue = 338 + Math.sin(phase) * 22;
+          const sat = 75 + Math.cos(phase * 1.5) * 18;
+          const light = 74 + Math.sin(phase * 2) * 10;
+          return `hsla(${hue.toFixed(1)}, ${sat.toFixed(1)}%, ${light.toFixed(1)}%, ${alpha})`;
+        },
+        ink: (phase, alpha) => {
+          if (state.darkBg) {
+            const light = 72 + Math.sin(phase * 1.4) * 24;
+            return `hsla(215, 18%, ${light.toFixed(1)}%, ${alpha})`;
+          } else {
+            const light = 22 + Math.sin(phase * 1.4) * 18;
+            return `hsla(220, 20%, ${light.toFixed(1)}%, ${alpha})`;
+          }
+        }
+      };
+
+      /**
+       * トースト通知を表示（alertの代わり）
+       */
+      function showToast(message) {
+        const toast = document.createElement('div');
+        toast.className = 'toast-animate bg-slate-900/95 border border-white/20 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-2xl whitespace-nowrap';
+        toast.textContent = message;
+        toastContainer.innerHTML = '';
+        toastContainer.appendChild(toast);
+      }
+
+      /**
+       * 背景色でキャンバス全体を塗りつぶす
+       */
+      function fillBackground(alpha = 1) {
+        const bgColor = state.darkBg
+          ? `rgba(11, 13, 19, ${alpha})`
+          : `rgba(246, 245, 240, ${alpha})`;
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+        ctx.restore();
+      }
+
+      /**
+       * キャンバスサイズをウィンドウに合わせて調整（高DPI対応 & リサイズ時内容保持）
+       */
+      function resizeCanvas(preserveContent = true) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        let tempCanvas = null;
+        if (preserveContent && canvas.width > 0 && canvas.height > 0) {
+          tempCanvas = document.createElement('canvas');
+          tempCanvas.width = canvas.width;
+          tempCanvas.height = canvas.height;
+          const tempCtx = tempCanvas.getContext('2d');
+          tempCtx.drawImage(canvas, 0, 0);
+        }
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        fillBackground(1);
+
+        if (tempCanvas) {
+          ctx.drawImage(
+            tempCanvas,
+            0, 0, tempCanvas.width, tempCanvas.height,
+            0, 0, width, height
+          );
+        }
+      }
+
+      /**
+       * ストロークの開始位置をリセット
+       */
+      function beginStroke(x, y) {
+        pointer.targetX = x;
+        pointer.targetY = y;
+        pointer.x = x;
+        pointer.y = y;
+        pointer.prevX = x;
+        pointer.prevY = y;
+        pointer.vx = 0;
+        pointer.vy = 0;
+        pointer.prevHalfWidth = state.baseWidth * 0.25;
+        pointer.hasPosition = true;
+        pointer.stepCount = 0;
+
+        if (!state.hasDrawn) {
+          state.hasDrawn = true;
+          headerOverlay.style.opacity = '0.35';
+        }
+      }
+
+      /**
+       * 1ステップ分のリボン・筆致を描画するコア処理
+       */
+      function renderStrokeStep(x1, y1, x2, y2, speed, mirrorPass = false) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.2) return;
+
+        const angle = Math.atan2(dy, dx);
+        const colorFn = colorThemes[state.theme] || colorThemes.aurora;
+
+        // 速度に応じた太さスケーリング
+        // 速く動かすと細くシャープに、ゆっくり動かすと太く溜まりができる筆の挙動
+        const normalizedSpeed = Math.min(speed / 28, 1.5);
+        const speedFactor = 1 - state.velocityEffect * (normalizedSpeed * 0.65);
+        const clampedFactor = Math.max(0.18, Math.min(1.6, speedFactor));
+        const currentHalfWidth = (state.baseWidth * 0.5) * clampedFactor;
+
+        // リボンのねじれ（進行方向に対する法線＋角度変化）
+        const perpAngle = angle + Math.PI / 2;
+        const prevPerpAngle = pointer.stepCount === 0 ? perpAngle : pointer.prevAngle + Math.PI / 2;
+
+        // 合成モードの設定
+        ctx.save();
+        if (state.mode === 'neon') {
+          ctx.globalCompositeOperation = state.darkBg ? 'lighter' : 'multiply';
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+        }
+
+        if (state.mode === 'silk') {
+          // 【モード1：シルクリボン】
+          // 前回と今回の法線ベクトルを結ぶ四辺形を塗りつぶし、立体的なリボンの折り返しを表現
+          const p1x = x1 + Math.cos(prevPerpAngle) * pointer.prevHalfWidth;
+          const p1y = y1 + Math.sin(prevPerpAngle) * pointer.prevHalfWidth;
+          const p2x = x1 - Math.cos(prevPerpAngle) * pointer.prevHalfWidth;
+          const p2y = y1 - Math.sin(prevPerpAngle) * pointer.prevHalfWidth;
+
+          const p3x = x2 - Math.cos(perpAngle) * currentHalfWidth;
+          const p3y = y2 - Math.sin(perpAngle) * currentHalfWidth;
+          const p4x = x2 + Math.cos(perpAngle) * currentHalfWidth;
+          const p4y = y2 + Math.sin(perpAngle) * currentHalfWidth;
+
+          // 面の表裏（ねじれ具合）で明るさ・透明度を微妙に変えて布の質感を出す
+          const twist = Math.abs(Math.sin(angle - pointer.prevAngle));
+          const fillAlpha = Math.max(0.28, 0.72 - twist * 0.45);
+
+          ctx.beginPath();
+          ctx.moveTo(p1x, p1y);
+          ctx.lineTo(p2x, p2y);
+          ctx.lineTo(p3x, p3y);
+          ctx.lineTo(p4x, p4y);
+          ctx.closePath();
+          ctx.fillStyle = colorFn(pointer.huePhase, fillAlpha);
+          ctx.fill();
+
+          // リボンの両端に繊細なエッジハイライトを描画
+          ctx.lineWidth = 1.1;
+          ctx.strokeStyle = colorFn(pointer.huePhase + 0.35, 0.85);
+          ctx.beginPath();
+          ctx.moveTo(p1x, p1y);
+          ctx.lineTo(p4x, p4y);
+          ctx.moveTo(p2x, p2y);
+          ctx.lineTo(p3x, p3y);
+          ctx.stroke();
+
+        } else if (state.mode === 'calligraphy') {
+          // 【モード2：カリグラフィ筆（平筆・傾き固定＋速度強弱）】
+          const nibAngle = -Math.PI / 5; // ペン先の角度（約-36度）
+          const nibHalf = currentHalfWidth * 1.15;
+
+          const p1x = x1 + Math.cos(nibAngle) * pointer.prevHalfWidth * 1.15;
+          const p1y = y1 + Math.sin(nibAngle) * pointer.prevHalfWidth * 1.15;
+          const p2x = x1 - Math.cos(nibAngle) * pointer.prevHalfWidth * 1.15;
+          const p2y = y1 - Math.sin(nibAngle) * pointer.prevHalfWidth * 1.15;
+
+          const p3x = x2 - Math.cos(nibAngle) * nibHalf;
+          const p3y = y2 - Math.sin(nibAngle) * nibHalf;
+          const p4x = x2 + Math.cos(nibAngle) * nibHalf;
+          const p4y = y2 + Math.sin(nibAngle) * nibHalf;
+
+          ctx.beginPath();
+          ctx.moveTo(p1x, p1y);
+          ctx.lineTo(p2x, p2y);
+          ctx.lineTo(p3x, p3y);
+          ctx.lineTo(p4x, p4y);
+          ctx.closePath();
+          ctx.fillStyle = colorFn(pointer.huePhase, 0.88);
+          ctx.fill();
+
+          // 筆の毛筋（細い平行線）を重ねて和風・ペン画の質感を演出
+          ctx.lineWidth = 0.8;
+          ctx.strokeStyle = colorFn(pointer.huePhase + 0.2, 0.45);
+          for (let i = -2; i <= 2; i++) {
+            const ratio = i / 2.5;
+            ctx.beginPath();
+            ctx.moveTo(
+              x1 + Math.cos(nibAngle) * pointer.prevHalfWidth * ratio,
+              y1 + Math.sin(nibAngle) * pointer.prevHalfWidth * ratio
+            );
+            ctx.lineTo(
+              x2 + Math.cos(nibAngle) * nibHalf * ratio,
+              y2 + Math.sin(nibAngle) * nibHalf * ratio
+            );
+            ctx.stroke();
+          }
+
+        } else if (state.mode === 'neon') {
+          // 【モード3：光の多重ライン（波打ちながら並行するストリーム）】
+          const strandCount = 5;
+          for (let i = 0; i < strandCount; i++) {
+            const norm = (i / (strandCount - 1)) - 0.5; // -0.5 〜 +0.5
+            const waveOffset = Math.sin(pointer.huePhase * 2.2 + i * 1.1) * (currentHalfWidth * 0.25);
+            const offset1 = norm * pointer.prevHalfWidth * 1.6 + waveOffset;
+            const offset2 = norm * currentHalfWidth * 1.6 + waveOffset;
+
+            const sx1 = x1 + Math.cos(prevPerpAngle) * offset1;
+            const sy1 = y1 + Math.sin(prevPerpAngle) * offset1;
+            const sx2 = x2 + Math.cos(perpAngle) * offset2;
+            const sy2 = y2 + Math.sin(perpAngle) * offset2;
+
+            const isCenter = i === 2;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = isCenter ? Math.max(2, currentHalfWidth * 0.22) : Math.max(1, currentHalfWidth * 0.1);
+            ctx.strokeStyle = colorFn(pointer.huePhase + i * 0.18, isCenter ? 0.75 : 0.42);
+
+            ctx.beginPath();
+            ctx.moveTo(sx1, sy1);
+            ctx.lineTo(sx2, sy2);
+            ctx.stroke();
+          }
+
+        } else if (state.mode === 'petals') {
+          // 【モード4：軌跡の幾何学片（進行方向に沿って花びら・菱形が連なる）】
+          const size = Math.max(4, currentHalfWidth * 1.35);
+          ctx.translate(x2, y2);
+          ctx.rotate(angle);
+
+          ctx.beginPath();
+          ctx.moveTo(size * 0.9, 0);
+          ctx.quadraticCurveTo(0, size * 0.65, -size * 0.9, 0);
+          ctx.quadraticCurveTo(0, -size * 0.65, size * 0.9, 0);
+          ctx.closePath();
+
+          ctx.fillStyle = colorFn(pointer.huePhase, 0.35);
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = colorFn(pointer.huePhase + 0.4, 0.85);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+
+        // メインパス側の状態を更新（ミラー描画時は二重更新しない）
+        if (!mirrorPass) {
+          pointer.prevAngle = angle;
+          pointer.prevHalfWidth = currentHalfWidth;
+        }
+      }
+
+      /**
+       * アニメーションループ（毎フレームの物理追従・残像・描画処理）
+       */
+      function animate() {
+        // 残像フェード処理（スライダーが1以上のとき徐々に背景色で覆う）
+        if (state.fadeRate > 0) {
+          const fadeAlpha = state.fadeRate * 0.0045;
+          fillBackground(fadeAlpha);
+        }
+
+        const shouldDraw = pointer.hasPosition && (pointer.isDown || state.hoverDraw);
+
+        if (shouldDraw) {
+          // スプリング減衰による滑らかな筆先追従（手ブレ補正＆自然な曲線化）
+          const spring = 0.34;
+          const friction = 0.62;
+
+          const ax = (pointer.targetX - pointer.x) * spring;
+          const ay = (pointer.targetY - pointer.y) * spring;
+
+          pointer.vx = (pointer.vx + ax) * friction;
+          pointer.vy = (pointer.vy + ay) * friction;
+
+          const nextX = pointer.x + pointer.vx;
+          const nextY = pointer.y + pointer.vy;
+          const speed = Math.hypot(pointer.vx, pointer.vy);
+
+          if (speed > 0.25) {
+            // 色相の進行
+            pointer.huePhase += (state.colorSpeed * 0.0008) * (1 + speed * 0.06);
+
+            // メイン描画
+            renderStrokeStep(pointer.prevX, pointer.prevY, nextX, nextY, speed, false);
+
+            // 左右対称ミラーモードが有効な場合
+            if (state.mirror) {
+              const w = window.innerWidth;
+              renderStrokeStep(w - pointer.prevX, pointer.prevY, w - nextX, nextY, speed, true);
+            }
+
+            pointer.prevX = nextX;
+            pointer.prevY = nextY;
+            pointer.stepCount++;
+          }
+
+          pointer.x = nextX;
+          pointer.y = nextY;
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      // ==========================================
+      // イベントリスナー登録（マウス & タッチ対応）
+      // ==========================================
+
+      function getEventCoords(e) {
+        if (e.touches && e.touches.length > 0) {
+          return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+        return { x: e.clientX, y: e.clientY };
+      }
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        const { x, y } = getEventCoords(e);
+        pointer.isDown = true;
+        beginStroke(x, y);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        const { x, y } = getEventCoords(e);
+        if (!pointer.hasPosition && state.hoverDraw) {
+          beginStroke(x, y);
+        }
+        pointer.targetX = x;
+        pointer.targetY = y;
+      });
+
+      window.addEventListener('mouseup', () => {
+        pointer.isDown = false;
+      });
+
+      // タッチ操作イベント
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const { x, y } = getEventCoords(e);
+        pointer.isDown = true;
+        beginStroke(x, y);
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const { x, y } = getEventCoords(e);
+        pointer.targetX = x;
+        pointer.targetY = y;
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', () => {
+        pointer.isDown = false;
+      });
+
+      // ==========================================
+      // UIコントロールのイベント連携
+      // ==========================================
+
+      // 設定パネルの開閉
+      togglePanelBtn.addEventListener('click', () => {
+        state.isPanelOpen = !state.isPanelOpen;
+        if (state.isPanelOpen) {
+          controlPanel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4', 'sm:translate-x-4');
+          togglePanelText.textContent = '設定を隠す';
+        } else {
+          controlPanel.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4', 'sm:translate-x-4');
+          togglePanelText.textContent = '設定を開く';
+        }
+      });
+
+      // 筆致モード切り替え
+      modeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          modeButtons.forEach((b) => {
+            b.classList.remove('active', 'bg-sky-500/25', 'border-sky-400', 'text-sky-200');
+            b.classList.add('bg-white/5', 'border-white/10', 'text-slate-300');
+          });
+          btn.classList.add('active', 'bg-sky-500/25', 'border-sky-400', 'text-sky-200');
+          btn.classList.remove('bg-white/5', 'border-white/10', 'text-slate-300');
+          state.mode = btn.dataset.mode;
+        });
+      });
+
+      // カラーテーマ切り替え
+      themeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          themeButtons.forEach((b) => b.classList.remove('active', 'ring-2', 'ring-sky-400'));
+          btn.classList.add('active', 'ring-2', 'ring-sky-400');
+          state.theme = btn.dataset.theme;
+        });
+      });
+
+      // 各スライダーのリアルタイム反映
+      baseWidthSlider.addEventListener('input', (e) => {
+        state.baseWidth = Number(e.target.value);
+        baseWidthVal.textContent = state.baseWidth;
+      });
+
+      velocityEffectSlider.addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        state.velocityEffect = val / 100;
+        velocityEffectVal.textContent = `${val}%`;
+      });
+
+      fadeRateSlider.addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        state.fadeRate = val;
+        fadeRateVal.textContent = val === 0 ? '0 (残す)' : `${val}`;
+      });
+
+      colorSpeedSlider.addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        state.colorSpeed = val;
+        colorSpeedVal.textContent = val;
+      });
+
+      // チェックボックス
+      hoverDrawCheck.addEventListener('change', (e) => {
+        state.hoverDraw = e.target.checked;
+        if (state.hoverDraw && pointer.targetX && pointer.targetY) {
+          beginStroke(pointer.targetX, pointer.targetY);
+        }
+      });
+
+      mirrorCheck.addEventListener('change', (e) => {
+        state.mirror = e.target.checked;
+      });
+
+      // 背景の明暗切り替え
+      bgToggleBtn.addEventListener('click', () => {
+        state.darkBg = !state.darkBg;
+        bgToggleBtn.textContent = state.darkBg ? '背景: 暗' : '背景: 明';
+        fillBackground(1);
+        showToast(state.darkBg ? 'ダーク背景に切り替えました' : 'ライト背景に切り替えました');
+      });
+
+      // キャンバスクリア
+      clearBtn.addEventListener('click', () => {
+        fillBackground(1);
+        showToast('キャンバスをクリアしました');
+      });
+
+      // PNG画像として保存
+      saveBtn.addEventListener('click', () => {
+        try {
+          const dataUrl = canvas.toDataURL('image/png');
+          const link = document.createElement('a');
+          const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+          link.download = `ribbon-art-${timestamp}.png`;
+          link.href = dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('PNG画像を保存しました');
+        } catch (err) {
+          showToast('画像の保存に失敗しました');
+        }
+      });
+
+      // ウィンドウリサイズ対応
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => resizeCanvas(true), 100);
+      });
+
+      // 初期化とアニメーション開始
+      window.onload = function () {
+        resizeCanvas(false);
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
