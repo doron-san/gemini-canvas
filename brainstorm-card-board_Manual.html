@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>連想・ブレストのカード並べボード — 使い方インフォグラフィックス</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* ボード風のドット背景 */
+    .poster-grid {
+      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
+    }
+
+    /* 印刷時も1枚に収まりやすい調整 */
+    @media print {
+      body {
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .poster-card {
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="poster-grid min-h-screen py-6 px-4 sm:px-8">
+
+  <!-- インフォグラフィックス全体シート -->
+  <div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- ヒーローヘッダー -->
+    <header class="poster-card bg-white rounded-3xl border border-slate-200/90 shadow-lg p-6 sm:p-8 relative overflow-hidden">
+      <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-amber-300/25 blur-2xl pointer-events-none"></div>
+      <div class="absolute -left-10 -bottom-12 w-48 h-48 rounded-full bg-indigo-300/20 blur-2xl pointer-events-none"></div>
+
+      <div class="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="space-y-2.5 max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold tracking-wide">
+            <span>VISUAL QUICK GUIDE</span>
+            <span>•</span>
+            <span>1枚でわかる操作マップ</span>
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight">
+            連想・ブレストのカード並べボード<br>
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 via-orange-500 to-indigo-600">
+              使い方インフォグラフィックス
+            </span>
+          </h1>
+          <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+            思いついたキーワードをカードにして自由に並べ、<strong>連想の枝分かれ</strong>・<strong>関係メモ付き矢印</strong>・<strong>グループ枠</strong>で思考を育て、最後に<strong>グループ別要約</strong>へまとめられるツールです。
+          </p>
+        </div>
+
+        <!-- 3つの特徴バッジ -->
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-3 shrink-0">
+          <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-3 text-center">
+            <div class="text-xl font-extrabold text-amber-600">01</div>
+            <div class="text-xs font-bold text-slate-800 mt-0.5">気楽に増やす</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">結論を急がない</div>
+          </div>
+          <div class="bg-sky-50 border border-sky-200/80 rounded-2xl p-3 text-center">
+            <div class="text-xl font-extrabold text-sky-600">02</div>
+            <div class="text-xs font-bold text-slate-800 mt-0.5">つながり可視化</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">矢印＆メモ線</div>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3 text-center">
+            <div class="text-xl font-extrabold text-emerald-600">03</div>
+            <div class="text-xs font-bold text-slate-800 mt-0.5">枠で自動要約</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">MD出力＆保存</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 4ステップの基本ワークフロー -->
+    <section aria-label="基本の4ステップ" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- STEP 1 -->
+      <div class="poster-card bg-white rounded-2xl border-t-4 border-t-amber-400 border border-slate-200/90 p-5 shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">STEP 1</span>
+            <span class="text-xs font-semibold text-slate-400">種まき</span>
+          </div>
+          <h2 class="font-bold text-base text-slate-900 mb-2">カードを作る</h2>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            上部の<strong>「＋ カード」</strong>を押すか、ボードの<strong>余白をダブルクリック</strong>すると新しいカードが出現。見出しと補足メモをサッと入力できます。
+          </p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-amber-700 font-medium">
+          💡 まずは思いつきをそのまま置く
+        </div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="poster-card bg-white rounded-2xl border-t-4 border-t-rose-400 border border-slate-200/90 p-5 shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">STEP 2</span>
+            <span class="text-xs font-semibold text-slate-400">発想を広げる</span>
+          </div>
+          <h2 class="font-bold text-base text-slate-900 mb-2">連想＆矢印でつなぐ</h2>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            カード右上の<strong>「＋連想」</strong>で隣に子カード＋矢印を自動生成。離れたカード同士は<strong>「↗ つなぐ」</strong>で2枚選び、線上のラベルに理由や関係を書けます。
+          </p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-rose-700 font-medium">
+          💡 線ラベルの「×」で接続線だけ削除可能
+        </div>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="poster-card bg-white rounded-2xl border-t-4 border-t-indigo-500 border border-slate-200/90 p-5 shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold">STEP 3</span>
+            <span class="text-xs font-semibold text-slate-400">意味づけ</span>
+          </div>
+          <h2 class="font-bold text-base text-slate-900 mb-2">並べて枠でまとめる</h2>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            カード上部をドラッグして自由配置し、色ドットで分類。<strong>「＋ グループ枠」</strong>を置いてカードを囲むと、テーマごとのまとまりが作れます（右下角で枠リサイズ）。
+          </p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-indigo-700 font-medium">
+          💡 枠を消しても中のカードは残ります
+        </div>
+      </div>
+
+      <!-- STEP 4 -->
+      <div class="poster-card bg-white rounded-2xl border-t-4 border-t-emerald-500 border border-slate-200/90 p-5 shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">STEP 4</span>
+            <span class="text-xs font-semibold text-slate-400">形にする</span>
+          </div>
+          <h2 class="font-bold text-base text-slate-900 mb-2">要約出力＆保存する</h2>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            <strong>「要約出力」</strong>を押すと、どの枠にどのカードがあるかを自動判定してMarkdown箇条書きに整形。コピーや <code>.md</code> 保存、<code>JSON</code> バックアップも簡単です。
+          </p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-emerald-700 font-medium">
+          💡 変更はブラウザに自動保存されます
+        </div>
+      </div>
+    </section>
+
+    <!-- 中段：ビジュアル操作ダイアグラム（画面のどこを触るか図解） -->
+    <section aria-label="画面操作マップ" class="poster-card bg-white rounded-3xl border border-slate-200/90 shadow-lg p-6 sm:p-7">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">画面のどこをどう触る？（操作解剖図）</h2>
+          <p class="text-xs text-slate-500">実際のボード構造をイメージした操作ポイントまとめ</p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full self-start sm:self-auto">
+          <span>🖱️ マウス・タッチ両対応</span>
+        </span>
+      </div>
+
+      <!-- 疑似ボードイラスト -->
+      <div class="rounded-2xl border-2 border-slate-200 bg-slate-50/90 p-4 sm:p-6 relative overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+
+          <!-- 左：グループ枠＋カード＋連想派生＋矢印の模式図 -->
+          <div class="lg:col-span-8 relative rounded-2xl border-2 border-dashed border-indigo-400/80 bg-indigo-500/5 p-4 sm:p-5">
+            <!-- グループ枠ヘッダー例 -->
+            <div class="flex items-center justify-between border-b border-indigo-300/50 pb-2 mb-4">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-indigo-500 inline-block"></span>
+                <span class="text-xs sm:text-sm font-bold text-indigo-950">グループ枠（タイトル編集・色変更・枠ごと移動）</span>
+              </div>
+              <span class="text-[11px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-md font-semibold">右下角で拡大縮小</span>
+            </div>
+
+            <!-- カードA → 矢印 → カードB の模式 -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-2">
+              <!-- カードA -->
+              <div class="w-full sm:w-52 rounded-2xl border-2 border-amber-300 bg-amber-50 shadow-md overflow-hidden">
+                <div class="flex items-center justify-between px-2.5 py-1.5 bg-amber-100/70 border-b border-amber-200/70 text-[11px]">
+                  <span class="inline-flex items-center gap-1 font-semibold text-amber-900">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>色切替＆掴む
+                  </span>
+                  <span class="px-1.5 py-0.5 rounded bg-amber-500 text-white font-bold text-[10px]">＋連想</span>
+                </div>
+                <div class="p-3 space-y-1">
+                  <div class="text-xs font-bold text-slate-900">メインの思いつき</div>
+                  <div class="text-[11px] text-slate-600">補足メモやきっかけを記入</div>
+                </div>
+              </div>
+
+              <!-- 接続矢印＆関係メモ -->
+              <div class="flex sm:flex-col items-center justify-center gap-1.5 shrink-0 px-1">
+                <span class="text-[11px] font-bold text-slate-500 hidden sm:inline">つながり線</span>
+                <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-full px-2.5 py-0.5 shadow-xs text-[11px]">
+                  <span class="font-semibold text-slate-700">関係メモ</span>
+                  <span class="text-rose-500 font-bold">×</span>
+                </div>
+                <div class="text-slate-500 font-extrabold text-base sm:rotate-0 rotate-90">➔</div>
+              </div>
+
+              <!-- カードB -->
+              <div class="w-full sm:w-52 rounded-2xl border-2 border-sky-300 bg-sky-50 shadow-md overflow-hidden">
+                <div class="flex items-center justify-between px-2.5 py-1.5 bg-sky-100/70 border-b border-sky-200/70 text-[11px]">
+                  <span class="inline-flex items-center gap-1 font-semibold text-sky-900">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>派生カード
+                  </span>
+                  <span class="text-slate-400 font-bold">✕</span>
+                </div>
+                <div class="p-3 space-y-1">
+                  <div class="text-xs font-bold text-slate-900">そこから浮かんだ案</div>
+                  <div class="text-[11px] text-slate-600">「＋連想」でさらに枝分かれ</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右：キャンバス全体の操作リスト -->
+          <div class="lg:col-span-4 space-y-2.5">
+            <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+              <div class="text-xs font-bold text-slate-800">🖐️ 背景ドラッグで画面移動</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">広い作業スペースを自由にパン移動できます。</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+              <div class="text-xs font-bold text-slate-800">🔍 右下の ＋ / − でズーム</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">全体を見渡したり、細部を拡大したりできます。</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+              <div class="text-xs font-bold text-slate-800">📐 「整列」ボタンで格子整理</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">散らかったカードを一度きれいに並べ直せます。</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- 下段：ボタン早見表＆安全に使うためのコツ -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- 上部ツールバーボタン早見表 -->
+      <div class="lg:col-span-7 poster-card bg-white rounded-2xl border border-slate-200/90 shadow-md p-5 sm:p-6">
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 mb-3">上部ボタンの使い分け早見表</h2>
+        <div class="divide-y divide-slate-100 text-xs">
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-bold shrink-0">＋ カード</span>
+            <span class="text-slate-600 text-right">画面中央付近に新しいカードを追加（余白ダブルクリックでもOK）</span>
+          </div>
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-bold shrink-0">＋ グループ枠</span>
+            <span class="text-slate-600 text-right">カードをまとめるエリア枠を追加。「要約出力」の見出し単位になります</span>
+          </div>
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-800 font-bold shrink-0">↗ つなぐ</span>
+            <span class="text-slate-600 text-right">1枚目→2枚目の順にカードをクリックして矢印接続（途中で「解除」可能）</span>
+          </div>
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-800 font-bold shrink-0">要約出力</span>
+            <span class="text-slate-600 text-right">枠内のカード・未分類カード・つながり一覧をMarkdownで出力</span>
+          </div>
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-800 font-bold shrink-0">保存 / 読込</span>
+            <span class="text-slate-600 text-right">ボード全体を <code>.json</code> ファイルで書き出し・復元</span>
+          </div>
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold shrink-0">サンプル</span>
+            <span class="text-slate-600 text-right">操作を試すための見本ボードに戻す（現在の内容は上書き）</span>
+          </div>
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold shrink-0">全消去</span>
+            <span class="text-slate-600 text-right">カード・枠・矢印をすべて消してまっさらな白紙に戻す</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- おすすめの進め方＆注意点 -->
+      <div class="lg:col-span-5 poster-card bg-white rounded-2xl border border-slate-200/90 shadow-md p-5 sm:p-6 flex flex-col justify-between space-y-4">
+        <div class="space-y-3.5">
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">気持ちよく使うための3つのコツ</h2>
+
+          <div class="rounded-xl bg-amber-50/80 border border-amber-200/70 p-3.5">
+            <div class="text-xs font-bold text-amber-900">1. 最初は「整えようとしない」</div>
+            <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+              ブレスト中は位置やグループを気にせずカードをどんどん出し、あとからドラッグで寄せたり枠を被せたりするのがおすすめです。
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-sky-50/80 border border-sky-200/70 p-3.5">
+            <div class="text-xs font-bold text-sky-900">2. 「枠の中心」でグループ判定される</div>
+            <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+              「要約出力」ではカードの中心点がグループ枠の内側にあるかで分類されます。枠からはみ出す場合は枠を広げるかカードを内側へ動かしてください。
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-slate-100/90 border border-slate-200 p-3.5">
+            <div class="text-xs font-bold text-slate-800">3. 大切なボードは「保存（JSON）」も活用</div>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              ブラウザの自動保存に加えて <code>.json</code> で保存しておくと、別端末への移動や長期保管も安心です。
+            </p>
+          </div>
+        </div>
+
+        <!-- 印刷・画像化ボタン -->
+        <div class="no-print pt-2 flex items-center justify-between border-t border-slate-100">
+          <span class="text-[11px] text-slate-400">ブラウザの印刷機能でPDF/画像化も可能</span>
+          <button type="button" onclick="window.print()"
+            class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shadow-xs">
+            印刷 / PDF保存
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+</body>
+</html>

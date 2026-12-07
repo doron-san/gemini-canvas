@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>連想・ブレストのカード並べボード</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* 方眼ドット背景パターン */
+    .board-grid-light {
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+    }
+    .dark .board-grid-dark {
+      background-color: #090d16;
+      background-image: radial-gradient(#1e293b 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+    }
+
+    /* 接続線ラベルや入力欄の選択許可 */
+    input, textarea {
+      user-select: text;
+    }
+
+    /* トーストアニメーション */
+    @keyframes toastPop {
+      0% { opacity: 0; transform: translate(-50%, 10px); }
+      15% { opacity: 1; transform: translate(-50%, 0); }
+      85% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -8px); }
+    }
+    .toast-msg {
+      animation: toastPop 2.4s ease forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 h-screen flex flex-col">
+
+  <!-- 上部ツールバー -->
+  <header class="z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2.5 shrink-0">
+    <div class="max-w-full mx-auto flex flex-wrap items-center justify-between gap-2">
+      
+      <!-- ボードタイトル＆保存ステータス -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="4" width="7" height="7" rx="1.5"></rect>
+            <rect x="8.5" y="14" width="7" height="7" rx="1.5"></rect>
+            <path stroke-linecap="round" d="M10 7.5h4M12 11v3"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <input id="boardTitleInput" type="text" value="新規ブレストボード" aria-label="ボードタイトル"
+            class="font-bold text-sm sm:text-base bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-amber-500 focus:outline-none truncate w-40 sm:w-56">
+          <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span id="saveStatus" class="text-emerald-600 dark:text-emerald-400 font-medium">● 自動保存済</span>
+            <span>•</span>
+            <span id="countBadge">カード 0枚</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 追加・操作アクションボタン群 -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="addCardBtn" type="button"
+          class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1">
+          <span>＋ カード</span>
+        </button>
+
+        <button id="addGroupBtn" type="button"
+          class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1">
+          <span>＋ グループ枠</span>
+        </button>
+
+        <button id="connectModeBtn" type="button" title="2枚のカードを選んで矢印と関係メモをつなぐ"
+          class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium transition flex items-center gap-1">
+          <span>↗ つなぐ</span>
+        </button>
+
+        <button id="autoArrangeBtn" type="button" title="散らばったカードを格子状に整列"
+          class="hidden md:inline-flex px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-medium transition">
+          整列
+        </button>
+      </div>
+
+      <!-- データ入出力・サンプル・全消去 -->
+      <div class="flex items-center gap-1.5">
+        <button id="exportMdBtn" type="button" title="グループ別にまとめたテキストを出力"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+          要約出力
+        </button>
+        <button id="exportJsonBtn" type="button" title="JSONファイルとして保存"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+          保存
+        </button>
+        <label title="JSONファイルを読み込む"
+          class="cursor-pointer px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+          <span>読込</span>
+          <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden">
+        </label>
+        <button id="loadSampleBtn" type="button" title="サンプルボードに戻す"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 transition">
+          サンプル
+        </button>
+        <button id="clearAllBtn" type="button" title="すべてのカードと枠を全消去"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 transition">
+          全消去
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 接続モード案内バナー（接続モード中のみ表示） -->
+  <div id="connectBanner" class="hidden z-20 bg-sky-600 text-white px-4 py-2 text-xs sm:text-sm font-medium flex items-center justify-center gap-3 shadow-md">
+    <span id="connectBannerText">【接続モード】1枚目のカードをクリックしてください</span>
+    <button id="cancelConnectBtn" type="button" class="px-2.5 py-0.5 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-semibold">
+      解除
+    </button>
+  </div>
+
+  <!-- メイン無限風キャンバス領域 -->
+  <main id="boardViewport" class="flex-1 relative overflow-auto board-grid-light board-grid-dark cursor-grab active:cursor-grabbing">
+    <!-- 広大な作業ステージ -->
+    <div id="boardStage" class="relative origin-top-left" style="width: 2400px; height: 1800px;">
+      <!-- 1. グループ枠レイヤー（最背面） -->
+      <div id="groupsLayer" class="absolute inset-0"></div>
+
+      <!-- 2. 矢印・つながりSVGレイヤー（中間） -->
+      <svg id="linksSvgLayer" class="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"></polygon>
+          </marker>
+          <marker id="arrowheadActive" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#0ea5e9"></polygon>
+          </marker>
+        </defs>
+      </svg>
+
+      <!-- 3. 矢印の中間ラベルレイヤー -->
+      <div id="linkLabelsLayer" class="absolute inset-0 pointer-events-none"></div>
+
+      <!-- 4. カードレイヤー（最前面） -->
+      <div id="cardsLayer" class="absolute inset-0"></div>
+    </div>
+
+    <!-- 右下：ズーム＆操作ヒント -->
+    <div class="fixed bottom-3 right-3 z-20 flex items-center gap-1.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg text-xs">
+      <button id="zoomOutBtn" type="button" class="px-2 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 font-bold">−</button>
+      <span id="zoomLabel" class="font-mono w-10 text-center">100%</span>
+      <button id="zoomInBtn" type="button" class="px-2 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 font-bold">＋</button>
+      <button id="zoomResetBtn" type="button" class="px-2 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] text-slate-500">100%</button>
+    </div>
+
+    <!-- 左下：クイック操作ガイド -->
+    <div class="hidden sm:block fixed bottom-3 left-3 z-20 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 shadow-sm">
+      余白ダブルクリックでカード追加 ／ 背景ドラッグで画面移動 ／ カード上の「＋」で連想カード派生
+    </div>
+  </main>
+
+  <!-- 要約テキスト出力モーダル -->
+  <div id="summaryModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-base sm:text-lg">ブレスト整理・グループ別要約</h2>
+        <button id="closeSummaryBtn" type="button" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <textarea id="summaryTextarea" readonly rows="12"
+        class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3 text-xs sm:text-sm font-mono focus:outline-none"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="copySummaryBtn" type="button"
+          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold transition">
+          クリップボードにコピー
+        </button>
+        <button id="downloadMdBtn" type="button"
+          class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition">
+          .md 保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 確認モーダル（サンプル読込 / 全消去 共用） -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 id="confirmTitle" class="font-bold text-base">確認</h3>
+      <p id="confirmDesc" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelConfirmBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm font-medium">
+          キャンセル
+        </button>
+        <button id="execConfirmBtn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-semibold">
+          実行する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toastContainer" class="pointer-events-none fixed bottom-14 left-1/2 z-50"></div>
+
+  <script>
+    /**
+     * 連想・ブレストのカード並べボード
+     * - 自由配置カード（ドラッグ移動、色分け、連想カード派生ボタン、メモ記述）
+     * - グループ枠（リサイズ・ドラッグ移動・タイトル編集でカードを空間的にグルーピング）
+     * - カード間の矢印接続＋関係メモ（ラベルクリックで編集・削除）
+     * - localStorage 自動保存 / JSON入出力 / グループ別Markdown要約出力
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'brainstorm_card_board_v1';
+
+      // カードカラー定義
+      const CARD_COLORS = [
+        { id: 'amber', name: '付箋イエロー', bg: 'bg-amber-50 dark:bg-amber-950/60', border: 'border-amber-300 dark:border-amber-700/80', accent: 'bg-amber-400' },
+        { id: 'sky', name: 'スカイブルー', bg: 'bg-sky-50 dark:bg-sky-950/60', border: 'border-sky-300 dark:border-sky-700/80', accent: 'bg-sky-400' },
+        { id: 'emerald', name: 'ミントグリーン', bg: 'bg-emerald-50 dark:bg-emerald-950/60', border: 'border-emerald-300 dark:border-emerald-700/80', accent: 'bg-emerald-400' },
+        { id: 'rose', name: 'コーラルピンク', bg: 'bg-rose-50 dark:bg-rose-950/60', border: 'border-rose-300 dark:border-rose-700/80', accent: 'bg-rose-400' },
+        { id: 'violet', name: 'ラベンダー', bg: 'bg-violet-50 dark:bg-violet-950/60', border: 'border-violet-300 dark:border-violet-700/80', accent: 'bg-violet-400' },
+        { id: 'slate', name: 'ホワイト・標準', bg: 'bg-white dark:bg-slate-800', border: 'border-slate-300 dark:border-slate-700', accent: 'bg-slate-400' }
+      ];
+
+      // グループ枠カラー定義
+      const GROUP_COLORS = [
+        { id: 'indigo', border: 'border-indigo-400/60', bg: 'bg-indigo-500/5 dark:bg-indigo-400/5', badge: 'bg-indigo-500' },
+        { id: 'emerald', border: 'border-emerald-400/60', bg: 'bg-emerald-500/5 dark:bg-emerald-400/5', badge: 'bg-emerald-500' },
+        { id: 'amber', border: 'border-amber-400/60', bg: 'bg-amber-500/5 dark:bg-amber-400/5', badge: 'bg-amber-500' },
+        { id: 'rose', border: 'border-rose-400/60', bg: 'bg-rose-500/5 dark:bg-rose-400/5', badge: 'bg-rose-500' }
+      ];
+
+      // サンプルデータ生成
+      function createSampleData() {
+        const g1 = generateId('grp');
+        const g2 = generateId('grp');
+        const c1 = generateId('card');
+        const c2 = generateId('card');
+        const c3 = generateId('card');
+        const c4 = generateId('card');
+        const c5 = generateId('card');
+
+        return {
+          title: '新しいWebツール企画の連想ボード',
+          groups: [
+            { id: g1, title: 'A. ユーザー体験・触り心地', x: 60, y: 60, w: 540, h: 360, color: 'indigo' },
+            { id: g2, title: 'B. 実用・データ管理面', x: 660, y: 60, w: 500, h: 360, color: 'emerald' }
+          ],
+          cards: [
+            { id: c1, title: 'インストール不要で即起動', note: '単一HTMLファイルで完結させる', x: 90, y: 120, color: 'amber' },
+            { id: c2, title: 'ドラッグで直感的に並べる', note: '結論を急がず思考を寝かせられる空間', x: 350, y: 120, color: 'sky' },
+            { id: c3, title: '連想のつながりを可視化', note: '矢印と一言メモで関係性を残す', x: 210, y: 270, color: 'rose' },
+            { id: c4, title: 'ブラウザ自動保存', note: 'localStorageで閉じても消えない安心感', x: 690, y: 130, color: 'emerald' },
+            { id: c5, title: 'テキスト要約エクスポート', note: '枠ごとのまとまりをMarkdownで出力', x: 910, y: 240, color: 'violet' }
+          ],
+          links: [
+            { id: generateId('lnk'), from: c1, to: c4, label: '相性◎' },
+            { id: generateId('lnk'), from: c2, to: c3, label: '発展アイデア' },
+            { id: generateId('lnk'), from: c3, to: c5, label: '最後にまとめる' }
+          ]
+        };
+      }
+
+      // 状態変数
+      let boardData = loadFromStorage() || createSampleData();
+      let zoom = 1.0;
+      let isConnectMode = false;
+      let connectSourceCardId = null;
+      let topZIndex = 10;
+      let pendingConfirmAction = null;
+
+      // DOM要素
+      const boardTitleInput = document.getElementById('boardTitleInput');
+      const saveStatus = document.getElementById('saveStatus');
+      const countBadge = document.getElementById('countBadge');
+
+      const addCardBtn = document.getElementById('addCardBtn');
+      const addGroupBtn = document.getElementById('addGroupBtn');
+      const connectModeBtn = document.getElementById('connectModeBtn');
+      const autoArrangeBtn = document.getElementById('autoArrangeBtn');
+
+      const exportMdBtn = document.getElementById('exportMdBtn');
+      const exportJsonBtn = document.getElementById('exportJsonBtn');
+      const importJsonInput = document.getElementById('importJsonInput');
+      const loadSampleBtn = document.getElementById('loadSampleBtn');
+      const clearAllBtn = document.getElementById('clearAllBtn');
+
+      const connectBanner = document.getElementById('connectBanner');
+      const connectBannerText = document.getElementById('connectBannerText');
+      const cancelConnectBtn = document.getElementById('cancelConnectBtn');
+
+      const boardViewport = document.getElementById('boardViewport');
+      const boardStage = document.getElementById('boardStage');
+      const groupsLayer = document.getElementById('groupsLayer');
+      const linksSvgLayer = document.getElementById('linksSvgLayer');
+      const linkLabelsLayer = document.getElementById('linkLabelsLayer');
+      const cardsLayer = document.getElementById('cardsLayer');
+
+      const zoomInBtn = document.getElementById('zoomInBtn');
+      const zoomOutBtn = document.getElementById('zoomOutBtn');
+      const zoomResetBtn = document.getElementById('zoomResetBtn');
+      const zoomLabel = document.getElementById('zoomLabel');
+
+      const summaryModal = document.getElementById('summaryModal');
+      const summaryTextarea = document.getElementById('summaryTextarea');
+      const closeSummaryBtn = document.getElementById('closeSummaryBtn');
+      const copySummaryBtn = document.getElementById('copySummaryBtn');
+      const downloadMdBtn = document.getElementById('downloadMdBtn');
+
+      const confirmModal = document.getElementById('confirmModal');
+      const confirmTitle = document.getElementById('confirmTitle');
+      const confirmDesc = document.getElementById('confirmDesc');
+      const cancelConfirmBtn = document.getElementById('cancelConfirmBtn');
+      const execConfirmBtn = document.getElementById('execConfirmBtn');
+
+      const toastContainer = document.getElementById('toastContainer');
+
+      // ==========================================
+      // ユーティリティ＆保存処理
+      // ==========================================
+
+      function generateId(prefix = 'id') {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      }
+
+      function showToast(msg) {
+        const el = document.createElement('div');
+        el.className = 'toast-msg bg-slate-900/95 border border-white/15 text-white text-xs sm:text-sm px-4 py-2 rounded-full shadow-xl whitespace-nowrap';
+        el.textContent = msg;
+        toastContainer.innerHTML = '';
+        toastContainer.appendChild(el);
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(boardData));
+          saveStatus.textContent = '● 自動保存済';
+          saveStatus.className = 'text-emerald-600 dark:text-emerald-400 font-medium';
+        } catch (e) {
+          saveStatus.textContent = '● 保存容量超過';
+          saveStatus.className = 'text-rose-500 font-medium';
+        }
+        updateCountBadge();
+      }
+
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.cards)) {
+            return {
+              title: parsed.title || 'ブレストボード',
+              groups: Array.isArray(parsed.groups) ? parsed.groups : [],
+              cards: parsed.cards,
+              links: Array.isArray(parsed.links) ? parsed.links : []
+            };
+          }
+          return null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function updateCountBadge() {
+        countBadge.textContent = `カード ${boardData.cards.length}枚 / 枠 ${boardData.groups.length}個`;
+      }
+
+      function getViewportCenterCoords() {
+        const cx = (boardViewport.scrollLeft + boardViewport.clientWidth / 2) / zoom;
+        const cy = (boardViewport.scrollTop + boardViewport.clientHeight / 2) / zoom;
+        return {
+          x: Math.max(40, Math.round(cx - 110 + (Math.random() * 40 - 20))),
+          y: Math.max(40, Math.round(cy - 60 + (Math.random() * 40 - 20)))
+        };
+      }
+
+      // ==========================================
+      // 接続モード制御
+      // ==========================================
+
+      function setConnectMode(active) {
+        isConnectMode = active;
+        connectSourceCardId = null;
+        if (active) {
+          connectBanner.classList.remove('hidden');
+          connectBannerText.textContent = '【接続モード】1枚目の（起点となる）カードをクリックしてください';
+          connectModeBtn.classList.add('bg-sky-500', 'text-white', 'border-sky-500');
+          connectModeBtn.classList.remove('bg-slate-100', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-200');
+        } else {
+          connectBanner.classList.add('hidden');
+          connectModeBtn.classList.remove('bg-sky-500', 'text-white', 'border-sky-500');
+          connectModeBtn.classList.add('bg-slate-100', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-200');
+        }
+        renderBoard();
+      }
+
+      function handleCardClickForConnect(cardId) {
+        if (!connectSourceCardId) {
+          connectSourceCardId = cardId;
+          connectBannerText.textContent = '【接続モード】次につなぎたい2枚目のカードをクリックしてください';
+          renderBoard();
+          return;
+        }
+
+        if (connectSourceCardId === cardId) {
+          showToast('同じカード同士は接続できません');
+          return;
+        }
+
+        // 既存リンク重複チェック
+        const exists = boardData.links.some(
+          (l) => (l.from === connectSourceCardId && l.to === cardId) || (l.from === cardId && l.to === connectSourceCardId)
+        );
+        if (exists) {
+          showToast('すでにこの2枚はつながっています');
+          setConnectMode(false);
+          return;
+        }
+
+        boardData.links.push({
+          id: generateId('lnk'),
+          from: connectSourceCardId,
+          to: cardId,
+          label: '関連'
+        });
+
+        saveToStorage();
+        setConnectMode(false);
+        showToast('カード同士をつなぎました（中央のラベルでメモ編集可能）');
+      }
+
+      // ==========================================
+      // 描画処理（グループ枠・矢印・カード）
+      // ==========================================
+
+      function renderBoard() {
+        renderGroups();
+        renderCards();
+        renderLinks();
+        updateCountBadge();
+      }
+
+      /**
+       * 1. グループ枠の描画
+       */
+      function renderGroups() {
+        groupsLayer.innerHTML = '';
+
+        boardData.groups.forEach((group) => {
+          const styleObj = GROUP_COLORS.find((g) => g.id === group.color) || GROUP_COLORS[0];
+
+          const box = document.createElement('div');
+          box.style.left = `${group.x}px`;
+          box.style.top = `${group.y}px`;
+          box.style.width = `${group.w}px`;
+          box.style.height = `${group.h}px`;
+          box.className = `absolute rounded-2xl border-2 border-dashed ${styleObj.border} ${styleObj.bg} transition-colors flex flex-col`;
+
+          // グループヘッダー（ドラッグ移動ハンドル＋タイトル編集＋色切替＋削除）
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between gap-2 px-3 py-2 cursor-move border-b border-slate-300/30 dark:border-slate-700/40';
+
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-2 flex-1 min-w-0';
+
+          const colorDot = document.createElement('button');
+          colorDot.type = 'button';
+          colorDot.title = '枠の色を変更';
+          colorDot.className = `w-3 h-3 rounded-full ${styleObj.badge} shrink-0 hover:scale-125 transition`;
+          colorDot.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = GROUP_COLORS.findIndex((g) => g.id === group.color);
+            group.color = GROUP_COLORS[(idx + 1) % GROUP_COLORS.length].id;
+            saveToStorage();
+            renderGroups();
+          });
+
+          const titleInp = document.createElement('input');
+          titleInp.type = 'text';
+          titleInp.value = group.title;
+          titleInp.placeholder = 'グループ名...';
+          titleInp.className = 'bg-transparent font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 focus:outline-none w-full';
+          titleInp.addEventListener('mousedown', (e) => e.stopPropagation());
+          titleInp.addEventListener('input', (e) => {
+            group.title = e.target.value;
+            saveToStorage();
+          });
+
+          left.appendChild(colorDot);
+          left.appendChild(titleInp);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'グループ枠を削除（中のカードは残ります）';
+          delBtn.textContent = '✕';
+          delBtn.className = 'text-xs text-slate-400 hover:text-rose-500 px-1.5 py-0.5 rounded';
+          delBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+          delBtn.addEventListener('click', () => {
+            boardData.groups = boardData.groups.filter((g) => g.id !== group.id);
+            saveToStorage();
+            renderGroups();
+            showToast('グループ枠を削除しました');
+          });
+
+          header.appendChild(left);
+          header.appendChild(delBtn);
+          box.appendChild(header);
+
+          // グループ枠のドラッグ移動
+          attachDragBehavior(header, group, () => {
+            saveToStorage();
+            renderLinks();
+          });
+
+          // 右下リサイズハンドル
+          const resizeHandle = document.createElement('div');
+          resizeHandle.title = 'ドラッグして枠のサイズを変更';
+          resizeHandle.className = 'absolute bottom-1 right-1 w-5 h-5 cursor-nwse-resize flex items-end justify-end p-1 text-slate-400 hover:text-slate-600';
+          resizeHandle.innerHTML = `<svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor"><path d="M11 1v10H1L11 1z"/></svg>`;
+          attachResizeBehavior(resizeHandle, group, box, () => {
+            saveToStorage();
+          });
+          box.appendChild(resizeHandle);
+
+          groupsLayer.appendChild(box);
+        });
+      }
+
+      /**
+       * 2. カードの描画
+       */
+      function renderCards() {
+        cardsLayer.innerHTML = '';
+
+        boardData.cards.forEach((card) => {
+          const cStyle = CARD_COLORS.find((c) => c.id === card.color) || CARD_COLORS[0];
+          const isSelectedSource = isConnectMode && connectSourceCardId === card.id;
+
+          const el = document.createElement('div');
+          el.dataset.cardId = card.id;
+          el.style.left = `${card.x}px`;
+          el.style.top = `${card.y}px`;
+          el.style.width = '224px';
+          el.className = `absolute rounded-2xl border-2 ${cStyle.bg} ${
+            isSelectedSource ? 'border-sky-500 ring-4 ring-sky-500/30' : cStyle.border
+          } shadow-md hover:shadow-xl transition-shadow flex flex-col overflow-hidden ${
+            isConnectMode ? 'cursor-pointer' : ''
+          }`;
+
+          // 接続モード時のクリック選択
+          el.addEventListener('click', (e) => {
+            if (!isConnectMode) return;
+            e.stopPropagation();
+            handleCardClickForConnect(card.id);
+          });
+
+          // カード上部バー（ドラッグハンドル・色変更・連想派生・削除）
+          const topBar = document.createElement('div');
+          topBar.className = 'flex items-center justify-between px-2.5 py-1.5 cursor-grab active:cursor-grabbing border-b border-black/5 dark:border-white/5';
+
+          const colorDot = document.createElement('button');
+          colorDot.type = 'button';
+          colorDot.title = 'カード色を変更';
+          colorDot.className = `w-3 h-3 rounded-full ${cStyle.accent} hover:scale-125 transition`;
+          colorDot.addEventListener('mousedown', (e) => e.stopPropagation());
+          colorDot.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = CARD_COLORS.findIndex((c) => c.id === card.color);
+            card.color = CARD_COLORS[(idx + 1) % CARD_COLORS.length].id;
+            saveToStorage();
+            renderCards();
+          });
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1';
+
+          // 連想派生ボタン（隣に新しいカードを作って自動で矢印接続する）
+          const branchBtn = document.createElement('button');
+          branchBtn.type = 'button';
+          branchBtn.title = 'このカードから連想カードを派生させる';
+          branchBtn.textContent = '＋連想';
+          branchBtn.className = 'px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20 transition';
+          branchBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+          branchBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            spawnAssociatedCard(card);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'カードを削除';
+          delBtn.textContent = '✕';
+          delBtn.className = 'px-1 py-0.5 rounded text-xs text-slate-400 hover:text-rose-500 transition';
+          delBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            boardData.cards = boardData.cards.filter((c) => c.id !== card.id);
+            boardData.links = boardData.links.filter((l) => l.from !== card.id && l.to !== card.id);
+            saveToStorage();
+            renderBoard();
+          });
+
+          actions.appendChild(branchBtn);
+          actions.appendChild(delBtn);
+
+          topBar.appendChild(colorDot);
+          topBar.appendChild(actions);
+          el.appendChild(topBar);
+
+          // カード本文（キーワード見出し＋補足メモ）
+          const body = document.createElement('div');
+          body.className = 'p-2.5 space-y-1.5';
+
+          const titleInput = document.createElement('input');
+          titleInput.type = 'text';
+          titleInput.value = card.title;
+          titleInput.placeholder = 'キーワード・アイデア...';
+          titleInput.className = 'w-full bg-transparent font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none';
+          titleInput.addEventListener('mousedown', (e) => {
+            if (!isConnectMode) e.stopPropagation();
+          });
+          titleInput.addEventListener('input', (e) => {
+            card.title = e.target.value;
+            saveToStorage();
+          });
+
+          const noteArea = document.createElement('textarea');
+          noteArea.rows = 2;
+          noteArea.value = card.note || '';
+          noteArea.placeholder = '補足メモや連想のきっかけ...';
+          noteArea.className = 'w-full bg-transparent text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 resize-none focus:outline-none leading-relaxed';
+          noteArea.addEventListener('mousedown', (e) => {
+            if (!isConnectMode) e.stopPropagation();
+          });
+          noteArea.addEventListener('input', (e) => {
+            card.note = e.target.value;
+            saveToStorage();
+          });
+
+          body.appendChild(titleInput);
+          body.appendChild(noteArea);
+          el.appendChild(body);
+
+          // ドラッグ移動設定（移動中は矢印もリアルタイム再描画）
+          attachDragBehavior(
+            topBar,
+            card,
+            () => saveToStorage(),
+            () => {
+              el.style.zIndex = ++topZIndex;
+              renderLinks();
+            },
+            el
+          );
+
+          cardsLayer.appendChild(el);
+        });
+      }
+
+      /**
+       * 3. カード間の接続線（矢印）と関係メモラベルの描画
+       */
+      function renderLinks() {
+        // defs を残して既存の line/path をクリア
+        const defs = linksSvgLayer.querySelector('defs');
+        linksSvgLayer.innerHTML = '';
+        if (defs) linksSvgLayer.appendChild(defs);
+        linkLabelsLayer.innerHTML = '';
+
+        const CARD_W = 224;
+        const CARD_H = 104;
+
+        boardData.links.forEach((link) => {
+          const fromCard = boardData.cards.find((c) => c.id === link.from);
+          const toCard = boardData.cards.find((c) => c.id === link.to);
+          if (!fromCard || !toCard) return;
+
+          const x1 = fromCard.x + CARD_W / 2;
+          const y1 = fromCard.y + CARD_H / 2;
+          const x2 = toCard.x + CARD_W / 2;
+          const y2 = toCard.y + CARD_H / 2;
+
+          // カードの枠外周との交点付近に矢印先端を合わせる
+          const angle = Math.atan2(y2 - y1, x2 - x1);
+          const endX = x2 - Math.cos(angle) * (CARD_W * 0.45);
+          const endY = y2 - Math.sin(angle) * (CARD_H * 0.45);
+
+          // 曲線パス（少しふくらみを持たせる）
+          const midX = (x1 + endX) / 2;
+          const midY = (y1 + endY) / 2;
+          const ctrlX = midX - (endY - y1) * 0.1;
+          const ctrlY = midY + (endX - x1) * 0.1;
+
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', `M ${x1} ${y1} Q ${ctrlX} ${ctrlY} ${endX} ${endY}`);
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', '#64748b');
+          path.setAttribute('stroke-width', '2');
+          path.setAttribute('stroke-dasharray', '5,4');
+          path.setAttribute('marker-end', 'url(#arrowhead)');
+          linksSvgLayer.appendChild(path);
+
+          // 中間ラベル（関係メモ編集＋削除ボタン）
+          const labelBox = document.createElement('div');
+          labelBox.style.left = `${ctrlX}px`;
+          labelBox.style.top = `${ctrlY}px`;
+          labelBox.className = 'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 bg-white/95 dark:bg-slate-800/95 border border-slate-300 dark:border-slate-600 rounded-full px-2 py-0.5 shadow-sm text-[11px]';
+
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.value = link.label || '';
+          inp.placeholder = '関係メモ...';
+          inp.style.width = `${Math.max(48, (link.label || '').length * 12 + 16)}px`;
+          inp.className = 'bg-transparent text-center text-slate-700 dark:text-slate-200 focus:outline-none max-w-[140px]';
+          inp.addEventListener('input', (e) => {
+            link.label = e.target.value;
+            inp.style.width = `${Math.max(48, link.label.length * 12 + 16)}px`;
+            saveToStorage();
+          });
+
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.title = 'この接続線を削除';
+          removeBtn.textContent = '×';
+          removeBtn.className = 'text-slate-400 hover:text-rose-500 font-bold leading-none';
+          removeBtn.addEventListener('click', () => {
+            boardData.links = boardData.links.filter((l) => l.id !== link.id);
+            saveToStorage();
+            renderLinks();
+          });
+
+          labelBox.appendChild(inp);
+          labelBox.appendChild(removeBtn);
+          linkLabelsLayer.appendChild(labelBox);
+        });
+      }
+
+      // ==========================================
+      // ドラッグ＆リサイズ操作ヘルパー
+      // ==========================================
+
+      function attachDragBehavior(handleEl, itemObj, onFinish, onMoveStep = null, targetContainerEl = null) {
+        let isDragging = false;
+        let startClientX = 0;
+        let startClientY = 0;
+        let origX = 0;
+        let origY = 0;
+
+        const container = targetContainerEl || handleEl.parentElement;
+
+        function onStart(clientX, clientY) {
+          if (isConnectMode) return;
+          isDragging = true;
+          startClientX = clientX;
+          startClientY = clientY;
+          origX = itemObj.x;
+          origY = itemObj.y;
+          if (container) container.style.zIndex = ++topZIndex;
+        }
+
+        function onMove(clientX, clientY) {
+          if (!isDragging) return;
+          const dx = (clientX - startClientX) / zoom;
+          const dy = (clientY - startClientY) / zoom;
+          itemObj.x = Math.max(0, Math.round(origX + dx));
+          itemObj.y = Math.max(0, Math.round(origY + dy));
+          if (container) {
+            container.style.left = `${itemObj.x}px`;
+            container.style.top = `${itemObj.y}px`;
+          }
+          if (onMoveStep) onMoveStep();
+        }
+
+        function onEnd() {
+          if (!isDragging) return;
+          isDragging = false;
+          if (onFinish) onFinish();
+        }
+
+        handleEl.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          onStart(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', onEnd);
+
+        // タッチ操作対応
+        handleEl.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          e.stopPropagation();
+          onStart(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+          if (!isDragging || e.touches.length !== 1) return;
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+
+        window.addEventListener('touchend', onEnd);
+      }
+
+      function attachResizeBehavior(handleEl, groupObj, boxEl, onFinish) {
+        let isResizing = false;
+        let startX = 0;
+        let startY = 0;
+        let origW = 0;
+        let origH = 0;
+
+        handleEl.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          isResizing = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          origW = groupObj.w;
+          origH = groupObj.h;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!isResizing) return;
+          const dw = (e.clientX - startX) / zoom;
+          const dh = (e.clientY - startY) / zoom;
+          groupObj.w = Math.max(240, Math.round(origW + dw));
+          groupObj.h = Math.max(160, Math.round(origH + dh));
+          boxEl.style.width = `${groupObj.w}px`;
+          boxEl.style.height = `${groupObj.h}px`;
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!isResizing) return;
+          isResizing = false;
+          if (onFinish) onFinish();
+        });
+      }
+
+      // ==========================================
+      // カード・グループ作成＆整理アクション
+      // ==========================================
+
+      function createNewCard(x, y, title = '', color = null) {
+        const chosenColor = color || CARD_COLORS[boardData.cards.length % CARD_COLORS.length].id;
+        const card = {
+          id: generateId('card'),
+          title: title,
+          note: '',
+          x: x,
+          y: y,
+          color: chosenColor
+        };
+        boardData.cards.push(card);
+        saveToStorage();
+        renderBoard();
+
+        // 追加したカードのタイトル入力欄へ自動フォーカス
+        setTimeout(() => {
+          const cardEl = cardsLayer.querySelector(`[data-card-id="${card.id}"] input`);
+          if (cardEl) cardEl.focus();
+        }, 20);
+
+        return card;
+      }
+
+      function spawnAssociatedCard(sourceCard) {
+        const nextX = sourceCard.x + 270;
+        const nextY = sourceCard.y + Math.round(Math.random() * 60 - 30);
+        const newCard = createNewCard(nextX, Math.max(20, nextY), '', sourceCard.color);
+        boardData.links.push({
+          id: generateId('lnk'),
+          from: sourceCard.id,
+          to: newCard.id,
+          label: '連想'
+        });
+        saveToStorage();
+        renderLinks();
+        showToast('連想カードを追加してつなぎました');
+      }
+
+      function createNewGroup() {
+        const pos = getViewportCenterCoords();
+        const group = {
+          id: generateId('grp'),
+          title: `テーマ枠 ${boardData.groups.length + 1}`,
+          x: Math.max(20, pos.x - 100),
+          y: Math.max(20, pos.y - 80),
+          w: 440,
+          h: 300,
+          color: GROUP_COLORS[boardData.groups.length % GROUP_COLORS.length].id
+        };
+        boardData.groups.push(group);
+        saveToStorage();
+        renderGroups();
+        showToast('グループ枠を追加しました（枠内にカードを並べて整理できます）');
+      }
+
+      function autoArrangeCards() {
+        const cols = 4;
+        const startX = 60;
+        const startY = 70;
+        const gapX = 250;
+        const gapY = 140;
+
+        boardData.cards.forEach((card, idx) => {
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          card.x = startX + col * gapX;
+          card.y = startY + row * gapY;
+        });
+
+        saveToStorage();
+        renderBoard();
+        showToast('カードを格子状に整列しました');
+      }
+
+      // ==========================================
+      // 要約テキスト生成（グループ別の自動分類）
+      // ==========================================
+
+      function buildSummaryMarkdown() {
+        const lines = [`# ${boardData.title || 'ブレストボード'}`, ''];
+        const groupedCardIds = new Set();
+        const CARD_CENTER_X = 112;
+        const CARD_CENTER_Y = 52;
+
+        // グループ枠内に入っているカードを判定してまとめる
+        boardData.groups.forEach((group) => {
+          const insideCards = boardData.cards.filter((c) => {
+            const cx = c.x + CARD_CENTER_X;
+            const cy = c.y + CARD_CENTER_Y;
+            return cx >= group.x && cx <= group.x + group.w && cy >= group.y && cy <= group.y + group.h;
+          });
+
+          lines.push(`## 【グループ】${group.title || '(無題の枠)'}`);
+          if (insideCards.length === 0) {
+            lines.push('- （カードなし）');
+          } else {
+            insideCards.forEach((c) => {
+              groupedCardIds.add(c.id);
+              const notePart = c.note ? ` ： ${c.note.replace(/\n/g, ' ')}` : '';
+              lines.push(`- **${c.title || '(無題)'}**${notePart}`);
+            });
+          }
+          lines.push('');
+        });
+
+        // どの枠にも属さないカード
+        const ungrouped = boardData.cards.filter((c) => !groupedCardIds.has(c.id));
+        if (ungrouped.length > 0) {
+          lines.push('## 未分類・フリー配置のカード');
+          ungrouped.forEach((c) => {
+            const notePart = c.note ? ` ： ${c.note.replace(/\n/g, ' ')}` : '';
+            lines.push(`- **${c.title || '(無題)'}**${notePart}`);
+          });
+          lines.push('');
+        }
+
+        // カード間のつながり一覧
+        if (boardData.links.length > 0) {
+          lines.push('## アイデアのつながり・関係メモ');
+          boardData.links.forEach((l) => {
+            const fromC = boardData.cards.find((c) => c.id === l.from);
+            const toC = boardData.cards.find((c) => c.id === l.to);
+            if (fromC && toC) {
+              const rel = l.label ? `（${l.label}）` : '';
+              lines.push(`- ${fromC.title || '(無題)'} ──${rel}→ ${toC.title || '(無題)'}`);
+            }
+          });
+        }
+
+        return lines.join('\n');
+      }
+
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // ==========================================
+      // イベントリスナー登録
+      // ==========================================
+
+      boardTitleInput.value = boardData.title || '新規ブレストボード';
+      boardTitleInput.addEventListener('input', (e) => {
+        boardData.title = e.target.value;
+        saveToStorage();
+      });
+
+      addCardBtn.addEventListener('click', () => {
+        const pos = getViewportCenterCoords();
+        createNewCard(pos.x, pos.y);
+      });
+
+      addGroupBtn.addEventListener('click', createNewGroup);
+
+      connectModeBtn.addEventListener('click', () => {
+        setConnectMode(!isConnectMode);
+      });
+
+      cancelConnectBtn.addEventListener('click', () => {
+        setConnectMode(false);
+      });
+
+      autoArrangeBtn.addEventListener('click', autoArrangeCards);
+
+      // ボード余白のダブルクリックでカード追加
+      boardStage.addEventListener('dblclick', (e) => {
+        if (e.target.closest('[data-card-id]') || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        const rect = boardStage.getBoundingClientRect();
+        const x = Math.max(20, Math.round((e.clientX - rect.left) / zoom - 110));
+        const y = Math.max(20, Math.round((e.clientY - rect.top) / zoom - 40));
+        createNewCard(x, y);
+      });
+
+      // 背景ドラッグでボード全体をスクロール（パン操作）
+      let isPanning = false;
+      let panStartX = 0;
+      let panStartY = 0;
+      let panScrollLeft = 0;
+      let panScrollTop = 0;
+
+      boardViewport.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON') return;
+        isPanning = true;
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+        panScrollLeft = boardViewport.scrollLeft;
+        panScrollTop = boardViewport.scrollTop;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        boardViewport.scrollLeft = panScrollLeft - (e.clientX - panStartX);
+        boardViewport.scrollTop = panScrollTop - (e.clientY - panStartY);
+      });
+
+      window.addEventListener('mouseup', () => {
+        isPanning = false;
+      });
+
+      // ズーム操作
+      function setZoom(nextZoom) {
+        zoom = Math.max(0.5, Math.min(1.5, Number(nextZoom.toFixed(2))));
+        zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+        boardStage.style.transform = `scale(${zoom})`;
+      }
+
+      zoomInBtn.addEventListener('click', () => setZoom(zoom + 0.1));
+      zoomOutBtn.addEventListener('click', () => setZoom(zoom - 0.1));
+      zoomResetBtn.addEventListener('click', () => setZoom(1.0));
+
+      // 要約出力モーダル
+      exportMdBtn.addEventListener('click', () => {
+        summaryTextarea.value = buildSummaryMarkdown();
+        summaryModal.classList.remove('hidden');
+      });
+
+      closeSummaryBtn.addEventListener('click', () => {
+        summaryModal.classList.add('hidden');
+      });
+
+      copySummaryBtn.addEventListener('click', () => {
+        summaryTextarea.select();
+        document.execCommand('copy');
+        showToast('要約テキストをクリップボードにコピーしました');
+      });
+
+      downloadMdBtn.addEventListener('click', () => {
+        const safeName = (boardData.title || 'brainstorm').replace(/[\\/:*?"<>|]/g, '_');
+        downloadFile(summaryTextarea.value, `${safeName}.md`, 'text/markdown;charset=utf-8');
+        showToast('Markdownファイルを保存しました');
+      });
+
+      // JSON保存・読み込み
+      exportJsonBtn.addEventListener('click', () => {
+        const safeName = (boardData.title || 'brainstorm_board').replace(/[\\/:*?"<>|]/g, '_');
+        downloadFile(JSON.stringify(boardData, null, 2), `${safeName}.json`, 'application/json');
+        showToast('JSONファイルを保存しました');
+      });
+
+      importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !Array.isArray(parsed.cards)) throw new Error('Invalid');
+            boardData = {
+              title: parsed.title || 'インポートされたボード',
+              groups: Array.isArray(parsed.groups) ? parsed.groups : [],
+              cards: parsed.cards,
+              links: Array.isArray(parsed.links) ? parsed.links : []
+            };
+            boardTitleInput.value = boardData.title;
+            saveToStorage();
+            renderBoard();
+            showToast('JSONファイルを読み込みました');
+          } catch (err) {
+            showToast('JSONファイルの形式が正しくありません');
+          } finally {
+            importJsonInput.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // サンプル読込 / 全消去の確認モーダル
+      function openConfirm(type) {
+        pendingConfirmAction = type;
+        if (type === 'sample') {
+          confirmTitle.textContent = 'サンプルボードを読み込みますか？';
+          confirmDesc.textContent = '現在の配置やカードは上書きされ、見本データに戻ります。';
+          execConfirmBtn.textContent = 'サンプルを読み込む';
+          execConfirmBtn.className = 'px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold';
+        } else {
+          confirmTitle.textContent = 'ボードを全消去しますか？';
+          confirmDesc.textContent = 'すべてのカード・グループ枠・矢印を削除して白紙にします。';
+          execConfirmBtn.textContent = '全消去する';
+          execConfirmBtn.className = 'px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-semibold';
+        }
+        confirmModal.classList.remove('hidden');
+      }
+
+      loadSampleBtn.addEventListener('click', () => openConfirm('sample'));
+      clearAllBtn.addEventListener('click', () => openConfirm('clear'));
+
+      cancelConfirmBtn.addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        pendingConfirmAction = null;
+      });
+
+      execConfirmBtn.addEventListener('click', () => {
+        if (pendingConfirmAction === 'sample') {
+          boardData = createSampleData();
+          boardTitleInput.value = boardData.title;
+          showToast('サンプルボードを読み込みました');
+        } else if (pendingConfirmAction === 'clear') {
+          boardData = { title: '新規ブレストボード', groups: [], cards: [], links: [] };
+          boardTitleInput.value = boardData.title;
+          showToast('ボードを白紙にしました');
+        }
+        confirmModal.classList.add('hidden');
+        pendingConfirmAction = null;
+        saveToStorage();
+        renderBoard();
+      });
+
+      // 初期描画
+      renderBoard();
+    })();
+  </script>
+</body>
+</html>
