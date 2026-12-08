@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ギター簡易記譜プレビューア 記法リファレンス（辞書）</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-sub: #162032;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --chord: #fbbf24;
+    --memo-bg: #422006;
+    --memo-border: #eab308;
+    --memo-text: #fef08a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    font-family: "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 1040px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 20px;
+  }
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    color: var(--accent);
+  }
+  header p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    background: #273549;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: #33445c; }
+  button.primary {
+    background: #0284c7;
+    border-color: #0369a1;
+    color: #fff;
+    font-weight: bold;
+  }
+
+  /* クイックナビ */
+  .nav-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .nav-pills a {
+    text-decoration: none;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  .nav-pills a:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* グリッドレイアウト */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+  }
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card.full { grid-column: 1 / -1; }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .card-head h2 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--accent);
+  }
+  .tag {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #0f172a;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  th {
+    color: var(--muted);
+    font-weight: bold;
+    background: var(--surface-sub);
+    font-size: 12px;
+  }
+  tr:last-child td { border-bottom: none; }
+
+  code {
+    font-family: "Consolas", "MS Gothic", monospace;
+    background: #0b1120;
+    color: #7dd3fc;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid #1e293b;
+    font-size: 13px;
+  }
+
+  /* プレビュー模擬表現 */
+  .mock-box {
+    background: #ffffff;
+    color: #1e293b;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+  .mock-title {
+    font-size: 16px;
+    font-weight: bold;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .mock-badge {
+    font-size: 11px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 4px;
+  }
+  .mock-sec {
+    display: inline-block;
+    background: #0f172a;
+    color: #fff;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+  .mock-bars {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-left: 2px solid #334155;
+    margin: 4px 0;
+  }
+  .mock-cell {
+    border-right: 2px solid #334155;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 5px;
+    text-align: center;
+    font-family: "Consolas", sans-serif;
+    font-weight: bold;
+    color: #b45309;
+    background: #f8fafc;
+  }
+  .mock-strokes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    background: #f1f5f9;
+    padding: 6px 8px;
+    border-radius: 6px;
+  }
+  .mock-step {
+    min-width: 24px;
+    text-align: center;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-weight: bold;
+    padding: 2px 4px;
+  }
+  .mock-step.accent {
+    border-color: #d97706;
+    background: #fffbeb;
+    color: #b45309;
+  }
+  .mock-step.mute { color: #64748b; }
+  .mock-memo {
+    background: #fefce8;
+    border-left: 4px solid #eab308;
+    color: #713f12;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .mock-lyrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    line-height: 1.35;
+  }
+  .mock-chunk {
+    display: inline-flex;
+    flex-direction: column;
+  }
+  .mock-chord {
+    font-family: "Consolas", sans-serif;
+    font-size: 12px;
+    font-weight: bold;
+    color: #b45309;
+    min-height: 15px;
+  }
+
+  /* コピー用コードブロック */
+  .code-wrap {
+    position: relative;
+    background: #0b1120;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .code-wrap pre {
+    margin: 0;
+    font-family: "Consolas", "MS Gothic", monospace;
+    font-size: 13px;
+    color: #e2e8f0;
+    white-space: pre-wrap;
+    line-height: 1.55;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 11px;
+    padding: 4px 9px;
+    background: #1e293b;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0284c7;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+
+  @media print {
+    body { background: #fff; color: #0f172a; padding: 0; }
+    .header-actions, .nav-pills, .copy-btn, .toast { display: none !important; }
+    header, .card {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      break-inside: avoid;
+      box-shadow: none;
+    }
+    header h1, .card-head h2 { color: #0f172a; }
+    th { background: #f1f5f9; color: #334155; }
+    code, .code-wrap {
+      background: #f8fafc;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+    .code-wrap pre { color: #0f172a; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div>
+      <h1>🎸 ギター簡易記譜プレビューア 記法リファレンス（辞書）</h1>
+      <p>独自簡易記法とChordPro風コード埋め込みの早見表・テンプレート集</p>
+    </div>
+    <div class="header-actions">
+      <button class="primary" onclick="window.print()">印刷 / PDF保存</button>
+    </div>
+  </header>
+
+  <nav class="nav-pills">
+    <a href="#meta">1. 曲全体・メタ情報</a>
+    <a href="#section">2. セクション・練習メモ</a>
+    <a href="#bars">3. コード進行（小節）</a>
+    <a href="#stroke">4. ストローク記号</a>
+    <a href="#lyrics">5. 歌詞＋コード埋め込み</a>
+    <a href="#template">6. コピペ用テンプレート</a>
+  </nav>
+
+  <div class="grid">
+    <!-- 1. メタ情報 -->
+    <section class="card" id="meta">
+      <div class="card-head">
+        <h2>1. 曲全体の情報（ヘッダー反映）</h2>
+        <span class="tag">独自記法</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>書き方</th><th>役割</th><th>記述例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code># タイトル</code></td><td>譜面の大見出し</td><td><code># 8ビート練習曲</code></td></tr>
+          <tr><td><code>@bpm 数値</code></td><td>テンポ表示</td><td><code>@bpm 110</code></td></tr>
+          <tr><td><code>@capo 数値</code></td><td>カポ位置表示</td><td><code>@capo 2</code></td></tr>
+          <tr><td><code>@項目 値</code></td><td>自由な属性バッジ</td><td><code>@key G</code></td></tr>
+        </tbody>
+      </table>
+      <div class="mock-box">
+        <div class="mock-title">
+          <span>8ビート練習曲</span>
+          <div><span class="mock-badge">BPM: 110</span><span class="mock-badge">CAPO: 2</span></div>
+        </div>
+        <div style="font-size:11px;color:#64748b;">※ 上部ヘッダーにタイトルとバッジが自動整列します</div>
+      </div>
+    </section>
+
+    <!-- 2. セクションとメモ -->
+    <section class="card" id="section">
+      <div class="card-head">
+        <h2>2. セクション見出し・練習メモ</h2>
+        <span class="tag">独自記法</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>書き方</th><th>役割</th><th>記述例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>[見出し名]</code></td><td>パート区切りラベル</td><td><code>[Intro]</code> <code>[サビ]</code></td></tr>
+          <tr><td><code>// メモ文</code></td><td>弾き方・注意点枠</td><td><code>// 4拍目はミュート</code></td></tr>
+          <tr><td><em>(空行)</em></td><td>行間の余白追加</td><td><em>(改行のみ)</em></td></tr>
+        </tbody>
+      </table>
+      <div class="mock-box">
+        <div class="mock-sec">Intro / 基本パターン</div>
+        <div class="mock-memo">💡 4拍目は左手を浮かせてブラッシング音を混ぜる</div>
+      </div>
+    </section>
+
+    <!-- 3. コード進行 -->
+    <section class="card" id="bars">
+      <div class="card-head">
+        <h2>3. コード進行（小節グリッド）</h2>
+        <span class="tag">パイプ区切り</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>書き方</th><th>変換ルール</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>| C | G | Am | F |</code></td><td><code>|</code> で区切った単位で1小節枠を作成</td></tr>
+          <tr><td><code>| Dm7 G7 | Cmaj7 |</code></td><td>1小節内にスペース区切りで複数均等配置</td></tr>
+          <tr><td><code>| C | G/B | Am7 |</code></td><td>オンコード（分数コード）や移調（±1）に対応</td></tr>
+        </tbody>
+      </table>
+      <div class="mock-box">
+        <div class="mock-bars">
+          <div class="mock-cell">C</div>
+          <div class="mock-cell">G/B</div>
+          <div class="mock-cell">Am7</div>
+          <div class="mock-cell">Fmaj7</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ストローク記号 -->
+    <section class="card" id="stroke">
+      <div class="card-head">
+        <h2>4. ストローク・リズムパターン</h2>
+        <span class="tag">&gt; 始まり</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>入力記号</th><th>変換表示</th><th>意味</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>D</code> / <code>D!</code></td><td><code>↓</code> / <code>↓!</code></td><td>ダウン / アクセント強調</td></tr>
+          <tr><td><code>U</code> / <code>U!</code></td><td><code>↑</code> / <code>↑!</code></td><td>アップ / アクセント強調</td></tr>
+          <tr><td><code>-</code></td><td><code>・</code></td><td>空振り・休符（グレー表示）</td></tr>
+          <tr><td><code>x</code> / <code>X</code></td><td><code>×</code></td><td>ブラッシング・ミュート</td></tr>
+        </tbody>
+      </table>
+      <div class="mock-box">
+        <div class="mock-strokes">
+          <div class="mock-step">↓</div>
+          <div class="mock-step mute">・</div>
+          <div class="mock-step accent">↓!</div>
+          <div class="mock-step">↑</div>
+          <div class="mock-step mute">×</div>
+          <div class="mock-step">↑</div>
+          <div class="mock-step accent">↓!</div>
+          <div class="mock-step">↑</div>
+        </div>
+        <div style="font-size:11px;color:#64748b;margin-top:4px;">入力例：<code>&gt; D - D! U x U D! U</code>（半角スペース区切り）</div>
+      </div>
+    </section>
+
+    <!-- 5. 歌詞＋コード -->
+    <section class="card full" id="lyrics">
+      <div class="card-head">
+        <h2>5. 歌詞＋コード埋め込み（ChordPro互換スタイル）</h2>
+        <span class="tag">[コード] 埋め込み</span>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--muted);">
+        コードを鳴らす文字の直前に <code>[コード名]</code> を記述すると、該当文字の真上にルビのように配置されます。画面上部の <strong>「♭ -1」「♯ +1」</strong> ボタンを押すと、小節内のコードと連動して一括で半音移調されます。
+      </p>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyTarget('lyricSample')">コピー</button>
+        <pre id="lyricSample">[C]静かな朝の[G]窓辺で [Am7]ゆっくり弦を[Em7]鳴らしたら</pre>
+      </div>
+      <div class="mock-box">
+        <div class="mock-lyrics">
+          <span class="mock-chunk"><span class="mock-chord">C</span><span>静かな朝の</span></span>
+          <span class="mock-chunk"><span class="mock-chord">G</span><span>窓辺で </span></span>
+          <span class="mock-chunk"><span class="mock-chord">Am7</span><span>ゆっくり弦を</span></span>
+          <span class="mock-chunk"><span class="mock-chord">Em7</span><span>鳴らしたら</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. コピペ用テンプレート -->
+    <section class="card full" id="template">
+      <div class="card-head">
+        <h2>6. コピペ用・最小テンプレート</h2>
+        <span class="tag">ひな形</span>
+      </div>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyTarget('tplCode')">テンプレートをコピー</button>
+        <pre id="tplCode"># 曲名または練習テーマ
+@bpm 100
+@capo 0
+
+[Intro / コード進行]
+| C | G | Am | F |
+> D - D! U - U D! U
+// 2拍目・4拍目にアクセントを置く
+
+[Aメロ / 歌詞＋コード]
+[C]歌い出しの[G]フレーズに[Am]合わせて[F]弾く</pre>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast">クリップボードにコピーしました</div>
+
+<script>
+function copyTarget(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const toast = document.getElementById('toast');
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1800);
+  });
+}
+</script>
+</body>
+</html>
