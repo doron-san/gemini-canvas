@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>URL・クエリ・リンク集の組み立て＆管理</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Inter & Noto Sans JP) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+
+    /* トースト通知アニメーション */
+    @keyframes toastFade {
+      0% { opacity: 0; transform: translate(-50%, 10px); }
+      15% { opacity: 1; transform: translate(-50%, 0); }
+      85% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -8px); }
+    }
+    .toast-animate {
+      animation: toastFade 2.4s ease forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- 上部ヘッダー -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- タイトル＆自動保存バッジ -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg leading-tight">URL・クエリ・リンク集の組み立て＆管理</h1>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span id="saveStatus" class="text-emerald-600 dark:text-emerald-400 font-medium">● 自動保存済</span>
+            <span>•</span>
+            <span id="linkCountLabel">セット 0件 / リンク 0件</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- データ管理ボタン群（JSON保存・読込・サンプル・全消去） -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="exportJsonBtn" type="button" title="JSONファイルとしてバックアップ保存"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+          JSON保存
+        </button>
+        <label title="JSONファイルを読み込む"
+          class="cursor-pointer px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+          <span>JSON読込</span>
+          <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden">
+        </label>
+        <button id="loadSampleBtn" type="button" title="サンプルデータに戻す"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 transition">
+          サンプル
+        </button>
+        <button id="clearAllBtn" type="button" title="すべてのデータを消去"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 transition">
+          全消去
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メイン2カラムレイアウト -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- 左カラム：URL・クエリパラメータ組み立てビルダー（5カラム分） -->
+    <section class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+        <div>
+          <h2 class="font-bold text-sm sm:text-base text-sky-600 dark:text-sky-400">1. URL＆クエリ組み立て機</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">URL分解・パラメータ編集・検索クエリ生成</p>
+        </div>
+        <button id="resetBuilderBtn" type="button"
+          class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+          クリア
+        </button>
+      </div>
+
+      <!-- ベースURL入力＆分解ボタン -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label for="baseUrlInput" class="text-xs font-semibold text-slate-700 dark:text-slate-300">ベースURL（既存URLの貼り付け分解も可）</label>
+          <button id="parseUrlBtn" type="button" title="貼り付けたURLの ?以降 を下のパラメータ欄へ自動分解"
+            class="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline">
+            ↓ パラメータ分解
+          </button>
+        </div>
+        <input id="baseUrlInput" type="text" placeholder="例: https://www.google.com/search"
+          class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500 font-mono">
+      </div>
+
+      <!-- クエリパラメータ（Key / Value）動的リスト -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">クエリパラメータ（自動URLエンコード）</span>
+          <button id="addParamBtn" type="button"
+            class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 text-xs font-semibold transition">
+            ＋ パラメータ追加
+          </button>
+        </div>
+        <div id="paramsContainer" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <!-- JSでKey/Value行を生成 -->
+        </div>
+      </div>
+
+      <!-- クイック検索テンプレートプリセット -->
+      <div class="pt-1 border-t border-slate-100 dark:border-slate-800">
+        <div class="text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">よく使う検索クエリ雛形をセット：</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-tpl="google" class="tpl-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-[11px] font-medium transition">Google検索</button>
+          <button type="button" data-tpl="youtube" class="tpl-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-[11px] font-medium transition">YouTube検索</button>
+          <button type="button" data-tpl="github" class="tpl-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-[11px] font-medium transition">GitHubコード検索</button>
+          <button type="button" data-tpl="utm" class="tpl-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-[11px] font-medium transition">UTMパラメータ付与</button>
+        </div>
+      </div>
+
+      <!-- 生成結果プレビュー＆アクション -->
+      <div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">生成されたURL</span>
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer">
+            <input id="encodeToggle" type="checkbox" checked class="accent-sky-500 rounded">
+            <span>日本語・記号をエンコード</span>
+          </label>
+        </div>
+        <textarea id="builtUrlOutput" readonly rows="3"
+          class="w-full p-2.5 rounded-xl bg-slate-900 text-sky-300 text-xs font-mono border border-slate-700 focus:outline-none resize-none"></textarea>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button id="copyBuiltUrlBtn" type="button"
+            class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition">
+            URLコピー
+          </button>
+          <button id="openBuiltUrlBtn" type="button"
+            class="py-2 px-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold shadow-xs transition">
+            新しいタブで開く
+          </button>
+          <button id="saveBuiltToSetBtn" type="button"
+            class="py-2 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shadow-xs transition">
+            リンク集へ登録
+          </button>
+        </div>
+      </div>
+
+      <!-- 簡易エンコード/デコード補助ツール（折りたたみ） -->
+      <details class="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+        <summary class="cursor-pointer font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+          文字列の単体 URLエンコード / デコード変換
+        </summary>
+        <div class="mt-2.5 space-y-2">
+          <input id="codecInput" type="text" placeholder="変換したいテキストや %E3%81%82... を入力"
+            class="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono text-xs">
+          <div class="flex gap-2">
+            <button id="doEncodeBtn" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-medium">エンコード</button>
+            <button id="doDecodeBtn" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-medium">デコード</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- 右カラム：リンクセット管理＆一括コピー支援（7カラム分） -->
+    <section class="lg:col-span-7 space-y-4">
+
+      <!-- リンク集ヘッダー＆新規セット追加 -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-sm sm:text-base text-indigo-600 dark:text-indigo-400">2. リンクセット整理＆一括コピー</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">用途別セット内のチェック済みリンクをまとめてコピー・個別オープン・分解編集</p>
+          </div>
+          <button id="addSetBtn" type="button"
+            class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            ＋ 新しいリンクセット
+          </button>
+        </div>
+
+        <!-- 検索バー -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div class="relative flex-1 min-w-[180px]">
+            <input id="linkSearchInput" type="text" placeholder="リンク名やURLで絞り込み..."
+              class="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- リンクセットカード一覧コンテナ -->
+      <div id="setsContainer" class="space-y-4 pb-12">
+        <!-- JSで動的にリンクセットを描画 -->
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- リンク集へ登録モーダル -->
+  <div id="registerModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">リンク集へ登録</h3>
+        <button id="closeRegisterModalBtn" type="button" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm">
+        <div>
+          <label class="block text-xs font-semibold mb-1">リンクの表示名</label>
+          <input id="regLinkTitleInput" type="text" placeholder="例: Google検索（指定キーワード）"
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">登録先のリンクセット</label>
+          <select id="regTargetSetSelect"
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500">
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">登録するURL</label>
+          <input id="regLinkUrlInput" type="text" readonly
+            class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-600 dark:text-slate-400">
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="cancelRegisterBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm font-medium">
+          キャンセル
+        </button>
+        <button id="execRegisterBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-semibold">
+          登録する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 確認モーダル（サンプル復元 / 全消去 共用） -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 id="confirmTitle" class="font-bold text-base">確認</h3>
+      <p id="confirmDesc" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelConfirmBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm font-medium">
+          キャンセル
+        </button>
+        <button id="execConfirmBtn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-semibold">
+          実行する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知用コンテナ -->
+  <div id="toastContainer" class="pointer-events-none fixed bottom-6 left-1/2 z-50"></div>
+
+  <script>
+    /**
+     * URL・クエリ・リンク集の組み立て＆管理ツール
+     * - 既存URLのクエリ分解、Key/Value パラメータ編集、エンコード切替、検索テンプレート
+     * - 用途別リンクセットの作成・並び替え・検索・チェック済みURLの一括コピー
+     * - localStorage 自動保存および JSON エクスポート/インポート
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'url_query_link_launcher_v2';
+
+      // 初期サンプルデータ
+      function createSampleData() {
+        return {
+          sets: [
+            {
+              id: generateId('set'),
+              name: '朝のニュース・情報チェック',
+              collapsed: false,
+              links: [
+                { id: generateId('lnk'), title: 'Google ニュース', url: 'https://news.google.com/topstories?hl=ja&gl=JP&ceid=JP:ja', checked: true },
+                { id: generateId('lnk'), title: 'NHK ニュース', url: 'https://www3.nhk.or.jp/news/', checked: true },
+                { id: generateId('lnk'), title: '気象庁 天気予報', url: 'https://www.jma.go.jp/bosai/forecast/', checked: false }
+              ]
+            },
+            {
+              id: generateId('set'),
+              name: '開発・リサーチ用クイック検索',
+              collapsed: false,
+              links: [
+                { id: generateId('lnk'), title: 'MDN Web Docs（日本語）', url: 'https://developer.mozilla.org/ja/', checked: true },
+                { id: generateId('lnk'), title: 'GitHub Trending', url: 'https://github.com/trending', checked: true },
+                { id: generateId('lnk'), title: 'Can I use（ブラウザ対応表）', url: 'https://caniuse.com/', checked: false }
+              ]
+            }
+          ]
+        };
+      }
+
+      // 状態変数
+      let appData = loadFromStorage() || createSampleData();
+      let builderParams = [
+        { key: 'q', value: 'HTML 単一ファイル ツール', enabled: true },
+        { key: 'hl', value: 'ja', enabled: true }
+      ];
+      let searchFilter = '';
+      let pendingConfirmAction = null;
+
+      // ヘッダー＆データ管理DOM
+      const saveStatus = document.getElementById('saveStatus');
+      const linkCountLabel = document.getElementById('linkCountLabel');
+      const exportJsonBtn = document.getElementById('exportJsonBtn');
+      const importJsonInput = document.getElementById('importJsonInput');
+      const loadSampleBtn = document.getElementById('loadSampleBtn');
+      const clearAllBtn = document.getElementById('clearAllBtn');
+
+      // 左カラム：ビルダーDOM
+      const baseUrlInput = document.getElementById('baseUrlInput');
+      const parseUrlBtn = document.getElementById('parseUrlBtn');
+      const addParamBtn = document.getElementById('addParamBtn');
+      const resetBuilderBtn = document.getElementById('resetBuilderBtn');
+      const paramsContainer = document.getElementById('paramsContainer');
+      const encodeToggle = document.getElementById('encodeToggle');
+      const builtUrlOutput = document.getElementById('builtUrlOutput');
+      const copyBuiltUrlBtn = document.getElementById('copyBuiltUrlBtn');
+      const openBuiltUrlBtn = document.getElementById('openBuiltUrlBtn');
+      const saveBuiltToSetBtn = document.getElementById('saveBuiltToSetBtn');
+      const tplButtons = document.querySelectorAll('.tpl-btn');
+
+      // 単体エンコード/デコードDOM
+      const codecInput = document.getElementById('codecInput');
+      const doEncodeBtn = document.getElementById('doEncodeBtn');
+      const doDecodeBtn = document.getElementById('doDecodeBtn');
+
+      // 右カラム：リンクセットDOM
+      const addSetBtn = document.getElementById('addSetBtn');
+      const linkSearchInput = document.getElementById('linkSearchInput');
+      const setsContainer = document.getElementById('setsContainer');
+
+      // モーダルDOM
+      const registerModal = document.getElementById('registerModal');
+      const closeRegisterModalBtn = document.getElementById('closeRegisterModalBtn');
+      const cancelRegisterBtn = document.getElementById('cancelRegisterBtn');
+      const execRegisterBtn = document.getElementById('execRegisterBtn');
+      const regLinkTitleInput = document.getElementById('regLinkTitleInput');
+      const regTargetSetSelect = document.getElementById('regTargetSetSelect');
+      const regLinkUrlInput = document.getElementById('regLinkUrlInput');
+
+      const confirmModal = document.getElementById('confirmModal');
+      const confirmTitle = document.getElementById('confirmTitle');
+      const confirmDesc = document.getElementById('confirmDesc');
+      const cancelConfirmBtn = document.getElementById('cancelConfirmBtn');
+      const execConfirmBtn = document.getElementById('execConfirmBtn');
+
+      const toastContainer = document.getElementById('toastContainer');
+
+      // ==========================================
+      // ユーティリティ＆永続化処理
+      // ==========================================
+
+      function generateId(prefix = 'id') {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      }
+
+      function showToast(msg) {
+        const el = document.createElement('div');
+        el.className = 'toast-animate bg-slate-900/95 border border-white/15 text-white text-xs sm:text-sm px-4 py-2 rounded-full shadow-xl whitespace-nowrap';
+        el.textContent = msg;
+        toastContainer.innerHTML = '';
+        toastContainer.appendChild(el);
+      }
+
+      function copyToClipboard(text, successMsg = 'クリップボードにコピーしました') {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (e) {
+          showToast('コピーに失敗しました');
+        } finally {
+          document.body.removeChild(temp);
+        }
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+          saveStatus.textContent = '● 自動保存済';
+          saveStatus.className = 'text-emerald-600 dark:text-emerald-400 font-medium';
+        } catch (e) {
+          saveStatus.textContent = '● 保存容量超過';
+          saveStatus.className = 'text-rose-500 font-medium';
+        }
+        updateSummaryBadge();
+      }
+
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.sets)) {
+            return parsed;
+          }
+          return null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function updateSummaryBadge() {
+        const setCount = appData.sets.length;
+        const linkCount = appData.sets.reduce((acc, s) => acc + s.links.length, 0);
+        linkCountLabel.textContent = `セット ${setCount}件 / リンク ${linkCount}件`;
+      }
+
+      function normalizeUrl(rawUrl) {
+        const trimmed = rawUrl.trim();
+        if (!trimmed) return '';
+        if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed;
+        return 'https://' + trimmed;
+      }
+
+      function safeDecode(str) {
+        try {
+          return decodeURIComponent(str.replace(/\+/g, ' '));
+        } catch (e) {
+          return str;
+        }
+      }
+
+      // ==========================================
+      // 左カラム：URL・クエリ組み立てビルダー処理
+      // ==========================================
+
+      function renderBuilderParams() {
+        paramsContainer.innerHTML = '';
+
+        builderParams.forEach((param, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1.5';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = param.enabled;
+          cb.title = 'このパラメータを含める';
+          cb.className = 'w-4 h-4 accent-sky-500 cursor-pointer shrink-0';
+          cb.addEventListener('change', (e) => {
+            param.enabled = e.target.checked;
+            rebuildOutputUrl();
+          });
+
+          const keyInp = document.createElement('input');
+          keyInp.type = 'text';
+          keyInp.value = param.key;
+          keyInp.placeholder = 'キー (例: q)';
+          keyInp.className = 'w-1/3 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono focus:outline-none focus:border-sky-500';
+          keyInp.addEventListener('input', (e) => {
+            param.key = e.target.value;
+            rebuildOutputUrl();
+          });
+
+          const valInp = document.createElement('input');
+          valInp.type = 'text';
+          valInp.value = param.value;
+          valInp.placeholder = '値 (例: 検索ワード)';
+          valInp.className = 'flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono focus:outline-none focus:border-sky-500';
+          valInp.addEventListener('input', (e) => {
+            param.value = e.target.value;
+            rebuildOutputUrl();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.textContent = '✕';
+          delBtn.title = '行を削除';
+          delBtn.className = 'px-2 py-1.5 rounded-lg text-xs text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition shrink-0';
+          delBtn.addEventListener('click', () => {
+            builderParams.splice(idx, 1);
+            renderBuilderParams();
+            rebuildOutputUrl();
+          });
+
+          row.appendChild(cb);
+          row.appendChild(keyInp);
+          row.appendChild(valInp);
+          row.appendChild(delBtn);
+          paramsContainer.appendChild(row);
+        });
+      }
+
+      function rebuildOutputUrl() {
+        const rawBase = baseUrlInput.value.trim();
+        const shouldEncode = encodeToggle.checked;
+
+        const activePairs = builderParams
+          .filter((p) => p.enabled && p.key.trim() !== '')
+          .map((p) => {
+            const k = shouldEncode ? encodeURIComponent(p.key.trim()) : p.key.trim();
+            const v = shouldEncode ? encodeURIComponent(p.value) : p.value;
+            return `${k}=${v}`;
+          });
+
+        if (!rawBase && activePairs.length === 0) {
+          builtUrlOutput.value = '';
+          return;
+        }
+
+        if (activePairs.length === 0) {
+          builtUrlOutput.value = rawBase;
+          return;
+        }
+
+        const cleanBase = rawBase.replace(/[?&]+$/, '');
+        const separator = cleanBase.includes('?') ? '&' : '?';
+        builtUrlOutput.value = `${cleanBase}${separator}${activePairs.join('&')}`;
+      }
+
+      function parseFullUrlIntoParams() {
+        const raw = baseUrlInput.value.trim();
+        if (!raw) {
+          showToast('分解するURLをベースURL欄に入力してください');
+          return;
+        }
+        const qIndex = raw.indexOf('?');
+        if (qIndex === -1) {
+          showToast('クエリパラメータ（?以降）が見つかりませんでした');
+          return;
+        }
+
+        const basePart = raw.slice(0, qIndex);
+        const queryPart = raw.slice(qIndex + 1).split('#')[0];
+        const pairs = queryPart.split('&').filter(Boolean);
+
+        const parsedList = pairs.map((pair) => {
+          const eqIdx = pair.indexOf('=');
+          if (eqIdx === -1) {
+            return { key: safeDecode(pair), value: '', enabled: true };
+          }
+          return {
+            key: safeDecode(pair.slice(0, eqIdx)),
+            value: safeDecode(pair.slice(eqIdx + 1)),
+            enabled: true
+          };
+        });
+
+        baseUrlInput.value = basePart;
+        builderParams = parsedList;
+        renderBuilderParams();
+        rebuildOutputUrl();
+        showToast(`${parsedList.length}個のパラメータに分解しました`);
+      }
+
+      function applyQueryTemplate(tplName) {
+        if (tplName === 'google') {
+          baseUrlInput.value = 'https://www.google.com/search';
+          builderParams = [
+            { key: 'q', value: '検索キーワード', enabled: true },
+            { key: 'hl', value: 'ja', enabled: true },
+            { key: 'tbs', value: 'qdr:y', enabled: false }
+          ];
+        } else if (tplName === 'youtube') {
+          baseUrlInput.value = 'https://www.youtube.com/results';
+          builderParams = [
+            { key: 'search_query', value: 'ギター 練習', enabled: true }
+          ];
+        } else if (tplName === 'github') {
+          baseUrlInput.value = 'https://github.com/search';
+          builderParams = [
+            { key: 'q', value: 'localStorage single html', enabled: true },
+            { key: 'type', value: 'repositories', enabled: true }
+          ];
+        } else if (tplName === 'utm') {
+          if (!baseUrlInput.value.trim()) {
+            baseUrlInput.value = 'https://example.com/';
+          }
+          builderParams.push(
+            { key: 'utm_source', value: 'newsletter', enabled: true },
+            { key: 'utm_medium', value: 'email', enabled: true },
+            { key: 'utm_campaign', value: 'spring_2026', enabled: true }
+          );
+        }
+        renderBuilderParams();
+        rebuildOutputUrl();
+        showToast('テンプレートを反映しました');
+      }
+
+      // ==========================================
+      // 右カラム：リンクセット管理＆一括コピー支援
+      // ==========================================
+
+      function renderLinkSets() {
+        setsContainer.innerHTML = '';
+        const q = searchFilter.trim().toLowerCase();
+
+        if (appData.sets.length === 0) {
+          setsContainer.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+              <p class="text-sm text-slate-500 dark:text-slate-400">リンクセットがまだありません。「＋ 新しいリンクセット」から作成してください。</p>
+            </div>`;
+          return;
+        }
+
+        appData.sets.forEach((setObj, setIdx) => {
+          const visibleLinks = setObj.links.filter((lnk) => {
+            if (!q) return true;
+            return (
+              lnk.title.toLowerCase().includes(q) ||
+              lnk.url.toLowerCase().includes(q) ||
+              setObj.name.toLowerCase().includes(q)
+            );
+          });
+
+          if (q && visibleLinks.length === 0 && !setObj.name.toLowerCase().includes(q)) {
+            return;
+          }
+
+          const checkedLinks = setObj.links.filter((l) => l.checked && l.url.trim() !== '');
+
+          const card = document.createElement('div');
+          card.className = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden';
+
+          // セットヘッダー
+          const header = document.createElement('div');
+          header.className = 'bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2';
+
+          const titleGroup = document.createElement('div');
+          titleGroup.className = 'flex items-center gap-2 flex-1 min-w-[200px]';
+
+          const collapseBtn = document.createElement('button');
+          collapseBtn.type = 'button';
+          collapseBtn.title = setObj.collapsed ? '展開する' : '折りたたむ';
+          collapseBtn.className = 'w-6 h-6 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 transition shrink-0';
+          collapseBtn.innerHTML = `<svg class="w-4 h-4 transition-transform ${setObj.collapsed ? '' : 'rotate-90'}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>`;
+          collapseBtn.addEventListener('click', () => {
+            setObj.collapsed = !setObj.collapsed;
+            saveToStorage();
+            renderLinkSets();
+          });
+
+          const nameInp = document.createElement('input');
+          nameInp.type = 'text';
+          nameInp.value = setObj.name;
+          nameInp.placeholder = 'セット名...';
+          nameInp.className = 'font-bold text-sm sm:text-base bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-indigo-500 focus:outline-none w-full';
+          nameInp.addEventListener('input', (e) => {
+            setObj.name = e.target.value;
+            saveToStorage();
+          });
+
+          titleGroup.appendChild(collapseBtn);
+          titleGroup.appendChild(nameInp);
+
+          const setActions = document.createElement('div');
+          setActions.className = 'flex flex-wrap items-center gap-1.5';
+
+          const copyBatchBtn = document.createElement('button');
+          copyBatchBtn.type = 'button';
+          copyBatchBtn.title = 'チェック済みリンクのURL一覧をコピー';
+          copyBatchBtn.textContent = `一括コピー (${checkedLinks.length})`;
+          copyBatchBtn.className = 'px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 active:scale-95 text-white text-xs font-semibold shadow-xs transition';
+          copyBatchBtn.addEventListener('click', () => {
+            if (checkedLinks.length === 0) {
+              showToast('コピー対象のリンクにチェックを入れてください');
+              return;
+            }
+            const text = checkedLinks.map((l) => `${l.title ? l.title + ': ' : ''}${normalizeUrl(l.url)}`).join('\n');
+            copyToClipboard(text, `${checkedLinks.length}件のリンクをコピーしました`);
+          });
+
+          if (setIdx > 0) {
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.textContent = '↑';
+            upBtn.title = 'セットを上へ移動';
+            upBtn.className = 'px-2 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-700';
+            upBtn.addEventListener('click', () => {
+              const [moved] = appData.sets.splice(setIdx, 1);
+              appData.sets.splice(setIdx - 1, 0, moved);
+              saveToStorage();
+              renderLinkSets();
+            });
+            setActions.appendChild(upBtn);
+          }
+
+          const delSetBtn = document.createElement('button');
+          delSetBtn.type = 'button';
+          delSetBtn.textContent = '✕';
+          delSetBtn.title = 'このリンクセットを削除';
+          delSetBtn.className = 'px-2 py-1.5 rounded-lg text-xs text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition';
+          delSetBtn.addEventListener('click', () => {
+            appData.sets.splice(setIdx, 1);
+            saveToStorage();
+            renderLinkSets();
+            showToast('リンクセットを削除しました');
+          });
+
+          setActions.prepend(copyBatchBtn);
+          setActions.appendChild(delSetBtn);
+
+          header.appendChild(titleGroup);
+          header.appendChild(setActions);
+          card.appendChild(header);
+
+          // セット本体
+          if (!setObj.collapsed) {
+            const body = document.createElement('div');
+            body.className = 'p-3 sm:p-4 space-y-2.5';
+
+            if (setObj.links.length > 0) {
+              const selectBar = document.createElement('div');
+              selectBar.className = 'flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pb-1';
+              const allChecked = setObj.links.every((l) => l.checked);
+
+              const toggleAllLabel = document.createElement('label');
+              toggleAllLabel.className = 'inline-flex items-center gap-1.5 cursor-pointer hover:text-slate-800 dark:hover:text-slate-200';
+              const toggleAllCb = document.createElement('input');
+              toggleAllCb.type = 'checkbox';
+              toggleAllCb.checked = allChecked;
+              toggleAllCb.className = 'accent-indigo-500 rounded';
+              toggleAllCb.addEventListener('change', (e) => {
+                setObj.links.forEach((l) => (l.checked = e.target.checked));
+                saveToStorage();
+                renderLinkSets();
+              });
+              toggleAllLabel.appendChild(toggleAllCb);
+              toggleAllLabel.appendChild(document.createTextNode('コピー対象をすべて選択 / 解除'));
+
+              selectBar.appendChild(toggleAllLabel);
+              body.appendChild(selectBar);
+            }
+
+            const listDiv = document.createElement('div');
+            listDiv.className = 'space-y-2';
+
+            visibleLinks.forEach((lnk) => {
+              const row = document.createElement('div');
+              row.className = 'flex flex-wrap sm:flex-nowrap items-center gap-2 p-2 rounded-xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700/70 transition';
+
+              const cb = document.createElement('input');
+              cb.type = 'checkbox';
+              cb.checked = lnk.checked;
+              cb.title = '一括コピーの対象に含める';
+              cb.className = 'w-4 h-4 accent-indigo-500 cursor-pointer shrink-0';
+              cb.addEventListener('change', (e) => {
+                lnk.checked = e.target.checked;
+                saveToStorage();
+                const cnt = setObj.links.filter((l) => l.checked && l.url.trim()).length;
+                copyBatchBtn.textContent = `一括コピー (${cnt})`;
+              });
+
+              const inputsWrap = document.createElement('div');
+              inputsWrap.className = 'flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-12 gap-1.5';
+
+              const titleInp = document.createElement('input');
+              titleInp.type = 'text';
+              titleInp.value = lnk.title;
+              titleInp.placeholder = 'リンク名...';
+              titleInp.className = 'sm:col-span-4 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs font-semibold focus:outline-none focus:border-indigo-500';
+              titleInp.addEventListener('input', (e) => {
+                lnk.title = e.target.value;
+                saveToStorage();
+              });
+
+              const urlInp = document.createElement('input');
+              urlInp.type = 'text';
+              urlInp.value = lnk.url;
+              urlInp.placeholder = 'https://...';
+              urlInp.className = 'sm:col-span-8 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs font-mono text-slate-600 dark:text-slate-300 focus:outline-none focus:border-indigo-500';
+              urlInp.addEventListener('input', (e) => {
+                lnk.url = e.target.value;
+                saveToStorage();
+              });
+
+              inputsWrap.appendChild(titleInp);
+              inputsWrap.appendChild(urlInp);
+
+              const rowBtns = document.createElement('div');
+              rowBtns.className = 'flex items-center gap-1 shrink-0 ml-auto';
+
+              const openOneBtn = document.createElement('button');
+              openOneBtn.type = 'button';
+              openOneBtn.title = 'このリンクを新しいタブで開く';
+              openOneBtn.textContent = '開く';
+              openOneBtn.className = 'px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[11px] font-semibold transition';
+              openOneBtn.addEventListener('click', () => {
+                const valid = normalizeUrl(lnk.url);
+                if (!valid) return;
+                window.open(valid, '_blank', 'noopener,noreferrer');
+              });
+
+              const editInBuilderBtn = document.createElement('button');
+              editInBuilderBtn.type = 'button';
+              editInBuilderBtn.title = '左のURLビルダーに読み込んでクエリ編集する';
+              editInBuilderBtn.textContent = '分解';
+              editInBuilderBtn.className = 'px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 transition';
+              editInBuilderBtn.addEventListener('click', () => {
+                baseUrlInput.value = lnk.url;
+                builderParams = [];
+                renderBuilderParams();
+                rebuildOutputUrl();
+                if (lnk.url.includes('?')) {
+                  parseFullUrlIntoParams();
+                } else {
+                  showToast('左のURLビルダーへセットしました');
+                }
+              });
+
+              const delLnkBtn = document.createElement('button');
+              delLnkBtn.type = 'button';
+              delLnkBtn.title = 'リンクを削除';
+              delLnkBtn.textContent = '✕';
+              delLnkBtn.className = 'px-1.5 py-1 rounded-lg text-xs text-slate-400 hover:text-rose-500 transition';
+              delLnkBtn.addEventListener('click', () => {
+                setObj.links = setObj.links.filter((item) => item.id !== lnk.id);
+                saveToStorage();
+                renderLinkSets();
+              });
+
+              rowBtns.appendChild(openOneBtn);
+              rowBtns.appendChild(editInBuilderBtn);
+              rowBtns.appendChild(delLnkBtn);
+
+              row.appendChild(cb);
+              row.appendChild(inputsWrap);
+              row.appendChild(rowBtns);
+              listDiv.appendChild(row);
+            });
+
+            body.appendChild(listDiv);
+
+            const addLinkForm = document.createElement('form');
+            addLinkForm.className = 'pt-2 flex flex-wrap sm:flex-nowrap items-center gap-1.5';
+            addLinkForm.innerHTML = `
+              <input type="text" name="title" placeholder="新しいリンク名（任意）"
+                class="w-full sm:w-1/3 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:border-indigo-500">
+              <input type="text" name="url" placeholder="https://example.com/..." required
+                class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono focus:outline-none focus:border-indigo-500">
+              <button type="submit"
+                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-semibold transition shrink-0">
+                ＋ 追加
+              </button>
+            `;
+            addLinkForm.addEventListener('submit', (e) => {
+              e.preventDefault();
+              const tVal = addLinkForm.elements.title.value.trim();
+              const uVal = addLinkForm.elements.url.value.trim();
+              if (!uVal) return;
+              setObj.links.push({
+                id: generateId('lnk'),
+                title: tVal || uVal.replace(/^https?:\/\//, '').split('/')[0],
+                url: uVal,
+                checked: true
+              });
+              saveToStorage();
+              renderLinkSets();
+              showToast('リンクを追加しました');
+            });
+
+            body.appendChild(addLinkForm);
+            card.appendChild(body);
+          }
+
+          setsContainer.appendChild(card);
+        });
+      }
+
+      // ==========================================
+      // イベントリスナー登録
+      // ==========================================
+
+      baseUrlInput.value = 'https://www.google.com/search';
+      baseUrlInput.addEventListener('input', rebuildOutputUrl);
+      encodeToggle.addEventListener('change', rebuildOutputUrl);
+      parseUrlBtn.addEventListener('click', parseFullUrlIntoParams);
+
+      addParamBtn.addEventListener('click', () => {
+        builderParams.push({ key: '', value: '', enabled: true });
+        renderBuilderParams();
+        rebuildOutputUrl();
+      });
+
+      resetBuilderBtn.addEventListener('click', () => {
+        baseUrlInput.value = '';
+        builderParams = [{ key: '', value: '', enabled: true }];
+        renderBuilderParams();
+        rebuildOutputUrl();
+      });
+
+      tplButtons.forEach((btn) => {
+        btn.addEventListener('click', () => applyQueryTemplate(btn.dataset.tpl));
+      });
+
+      copyBuiltUrlBtn.addEventListener('click', () => {
+        const url = builtUrlOutput.value.trim();
+        if (!url) {
+          showToast('コピーするURLがありません');
+          return;
+        }
+        copyToClipboard(url, '組み立てたURLをコピーしました');
+      });
+
+      openBuiltUrlBtn.addEventListener('click', () => {
+        const url = normalizeUrl(builtUrlOutput.value);
+        if (!url) {
+          showToast('開くURLを入力してください');
+          return;
+        }
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+
+      saveBuiltToSetBtn.addEventListener('click', () => {
+        const url = builtUrlOutput.value.trim();
+        if (!url) {
+          showToast('先にベースURLまたはパラメータを入力してください');
+          return;
+        }
+
+        regLinkUrlInput.value = normalizeUrl(url);
+        const qParam = builderParams.find((p) => p.enabled && (p.key === 'q' || p.key === 'search_query') && p.value.trim());
+        regLinkTitleInput.value = qParam ? `検索: ${qParam.value.trim()}` : '';
+
+        regTargetSetSelect.innerHTML = '';
+        appData.sets.forEach((s) => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = s.name || '(無題のセット)';
+          regTargetSetSelect.appendChild(opt);
+        });
+        const newOpt = document.createElement('option');
+        newOpt.value = '__new__';
+        newOpt.textContent = '＋ 新しいリンクセットを作成して登録';
+        regTargetSetSelect.appendChild(newOpt);
+
+        registerModal.classList.remove('hidden');
+        regLinkTitleInput.focus();
+      });
+
+      closeRegisterModalBtn.addEventListener('click', () => registerModal.classList.add('hidden'));
+      cancelRegisterBtn.addEventListener('click', () => registerModal.classList.add('hidden'));
+
+      execRegisterBtn.addEventListener('click', () => {
+        const url = regLinkUrlInput.value.trim();
+        const title = regLinkTitleInput.value.trim() || url.replace(/^https?:\/\//, '').split('/')[0];
+        const targetId = regTargetSetSelect.value;
+
+        let targetSet = appData.sets.find((s) => s.id === targetId);
+        if (!targetSet) {
+          targetSet = {
+            id: generateId('set'),
+            name: `マイリンクセット ${appData.sets.length + 1}`,
+            collapsed: false,
+            links: []
+          };
+          appData.sets.unshift(targetSet);
+        }
+
+        targetSet.collapsed = false;
+        targetSet.links.push({
+          id: generateId('lnk'),
+          title: title,
+          url: url,
+          checked: true
+        });
+
+        registerModal.classList.add('hidden');
+        saveToStorage();
+        renderLinkSets();
+        showToast(`「${targetSet.name}」にリンクを登録しました`);
+      });
+
+      doEncodeBtn.addEventListener('click', () => {
+        const val = codecInput.value;
+        if (!val) return;
+        codecInput.value = encodeURIComponent(val);
+        copyToClipboard(codecInput.value, 'エンコード結果をコピーしました');
+      });
+
+      doDecodeBtn.addEventListener('click', () => {
+        const val = codecInput.value;
+        if (!val) return;
+        codecInput.value = safeDecode(val);
+        copyToClipboard(codecInput.value, 'デコード結果をコピーしました');
+      });
+
+      addSetBtn.addEventListener('click', () => {
+        appData.sets.unshift({
+          id: generateId('set'),
+          name: `新しいリンクセット ${appData.sets.length + 1}`,
+          collapsed: false,
+          links: []
+        });
+        saveToStorage();
+        renderLinkSets();
+        showToast('新しいリンクセットを追加しました');
+      });
+
+      linkSearchInput.addEventListener('input', (e) => {
+        searchFilter = e.target.value;
+        renderLinkSets();
+      });
+
+      exportJsonBtn.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'url_link_launcher_backup.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('JSONファイルを保存しました');
+      });
+
+      importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !Array.isArray(parsed.sets)) throw new Error('Invalid');
+            appData = parsed;
+            saveToStorage();
+            renderLinkSets();
+            showToast('JSONファイルを読み込みました');
+          } catch (err) {
+            showToast('JSONファイルの形式が正しくありません');
+          } finally {
+            importJsonInput.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      function openConfirmModal(action) {
+        pendingConfirmAction = action;
+        if (action === 'sample') {
+          confirmTitle.textContent = 'サンプルデータを読み込みますか？';
+          confirmDesc.textContent = '現在のリンク集は上書きされ、見本のリンクセットに戻ります。';
+          execConfirmBtn.textContent = 'サンプルを読み込む';
+          execConfirmBtn.className = 'px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold';
+        } else {
+          confirmTitle.textContent = 'すべてのリンク集を全消去しますか？';
+          confirmDesc.textContent = '登録したすべてのリンクセットを削除して白紙にします。';
+          execConfirmBtn.textContent = '全消去する';
+          execConfirmBtn.className = 'px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-semibold';
+        }
+        confirmModal.classList.remove('hidden');
+      }
+
+      loadSampleBtn.addEventListener('click', () => openConfirmModal('sample'));
+      clearAllBtn.addEventListener('click', () => openConfirmModal('clear'));
+
+      cancelConfirmBtn.addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        pendingConfirmAction = null;
+      });
+
+      execConfirmBtn.addEventListener('click', () => {
+        if (pendingConfirmAction === 'sample') {
+          appData = createSampleData();
+          showToast('サンプルデータを読み込みました');
+        } else if (pendingConfirmAction === 'clear') {
+          appData = { sets: [] };
+          showToast('すべてのリンク集を消去しました');
+        }
+        confirmModal.classList.add('hidden');
+        pendingConfirmAction = null;
+        saveToStorage();
+        renderLinkSets();
+      });
+
+      // 初期起動レンダリング
+      renderBuilderParams();
+      rebuildOutputUrl();
+      updateSummaryBadge();
+      renderLinkSets();
+    })();
+  </script>
+</body>
+</html>
