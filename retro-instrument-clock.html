@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>レトロ画面・タイマー・時計・計器ディスプレイ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Share Tech Mono & Noto Sans JP) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --crt-bg: #07110a;
+      --crt-panel: #0b190f;
+      --crt-border: #194226;
+      --crt-main: #39ff7a;
+      --crt-dim: #1c7c3c;
+      --crt-glow: rgba(57, 255, 122, 0.42);
+      --crt-warn: #ffb020;
+    }
+
+    /* カラーテーマ別CSS変数 */
+    body.theme-green {
+      --crt-bg: #07110a;
+      --crt-panel: #0b190f;
+      --crt-border: #194226;
+      --crt-main: #39ff7a;
+      --crt-dim: #1d7a3c;
+      --crt-glow: rgba(57, 255, 122, 0.42);
+      --crt-warn: #ffd166;
+    }
+    body.theme-amber {
+      --crt-bg: #130b04;
+      --crt-panel: #1c1006;
+      --crt-border: #4d2c0e;
+      --crt-main: #ffb020;
+      --crt-dim: #8a560b;
+      --crt-glow: rgba(255, 176, 32, 0.42);
+      --crt-warn: #ff595e;
+    }
+    body.theme-vfd {
+      --crt-bg: #041014;
+      --crt-panel: #071820;
+      --crt-border: #134254;
+      --crt-main: #38f2ff;
+      --crt-dim: #197485;
+      --crt-glow: rgba(56, 242, 255, 0.42);
+      --crt-warn: #ffbe0b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Share Tech Mono', 'Noto Sans JP', monospace;
+      background-color: var(--crt-bg);
+      color: var(--crt-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* レトロCRT走査線＆周辺減光オーバーレイ */
+    .crt-scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      background:
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.28) 50%),
+        radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.55) 100%);
+      background-size: 100% 3px, 100% 100%;
+    }
+    .crt-scanlines.off {
+      background: radial-gradient(circle at center, transparent 68%, rgba(0, 0, 0, 0.35) 100%);
+    }
+
+    /* 蛍光発光テキスト＆枠線 */
+    .glow-text {
+      text-shadow: 0 0 8px var(--crt-glow), 0 0 18px var(--crt-glow);
+    }
+    .crt-box {
+      background-color: var(--crt-panel);
+      border: 1px solid var(--crt-border);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.65), 0 0 10px rgba(0, 0, 0, 0.35);
+      border-radius: 12px;
+    }
+    .crt-btn {
+      background-color: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--crt-border);
+      color: var(--crt-main);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .crt-btn:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+      border-color: var(--crt-main);
+      box-shadow: 0 0 8px var(--crt-glow);
+    }
+    .crt-btn:active {
+      transform: scale(0.97);
+    }
+    .crt-btn.active {
+      background-color: var(--crt-main);
+      color: var(--crt-bg);
+      border-color: var(--crt-main);
+      font-weight: bold;
+      box-shadow: 0 0 12px var(--crt-glow);
+    }
+
+    /* LEDセグメント風グリッドバー */
+    .led-bar-track {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 3px;
+      padding: 4px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--crt-border);
+      border-radius: 6px;
+    }
+    .led-cell {
+      height: 14px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.05);
+      transition: background-color 0.08s ease, box-shadow 0.08s ease;
+    }
+    .led-cell.lit {
+      background: var(--crt-main);
+      box-shadow: 0 0 6px var(--crt-glow);
+    }
+    .led-cell.lit.warn {
+      background: var(--crt-warn);
+      box-shadow: 0 0 8px rgba(255, 176, 32, 0.65);
+    }
+
+    /* アナログ針アニメーション */
+    .meter-needle {
+      transform-origin: 100px 92px;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 点滅アラート */
+    @keyframes alarmBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    .alarm-active {
+      animation: alarmBlink 0.6s infinite;
+      color: var(--crt-warn) !important;
+    }
+  </style>
+</head>
+<body class="theme-green">
+
+  <!-- CRT走査線オーバーレイ -->
+  <div id="crtOverlay" class="crt-scanlines"></div>
+
+  <!-- 上部システムバー -->
+  <header class="z-10 border-b px-3 sm:px-6 py-2.5" style="border-color: var(--crt-border); background: var(--crt-panel);">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- システム識別ラベル -->
+      <div class="flex items-center gap-2.5">
+        <span class="inline-block w-2.5 h-2.5 rounded-full animate-pulse" style="background: var(--crt-main); box-shadow: 0 0 8px var(--crt-main);"></span>
+        <h1 class="text-sm sm:text-base font-bold tracking-wider glow-text m-0">
+          RETRO CHRONO &amp; GAUGE UNIT // MK-IV
+        </h1>
+      </div>
+
+      <!-- モード切替タブ -->
+      <nav class="flex items-center gap-1.5" aria-label="表示モード切替">
+        <button type="button" data-mode="clock" class="mode-tab crt-btn active">CLOCK // 時計</button>
+        <button type="button" data-mode="timer" class="mode-tab crt-btn">TIMER // タイマー</button>
+        <button type="button" data-mode="stopwatch" class="mode-tab crt-btn">STOPWATCH // 計測</button>
+      </nav>
+
+      <!-- 表示カスタマイズ（カラーテーマ・走査線・音声・全画面） -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button type="button" data-theme="green" class="theme-btn crt-btn text-xs px-2 py-1 active" title="ホスファーグリーン">GRN</button>
+        <button type="button" data-theme="amber" class="theme-btn crt-btn text-xs px-2 py-1" title="アンバーCRT">AMB</button>
+        <button type="button" data-theme="vfd" class="theme-btn crt-btn text-xs px-2 py-1" title="蛍光表示管シアン">VFD</button>
+        <button type="button" id="scanlineToggleBtn" class="crt-btn text-xs px-2.5 py-1" title="CRT走査線のオン/オフ">SCAN:ON</button>
+        <button type="button" id="soundToggleBtn" class="crt-btn text-xs px-2.5 py-1" title="電子ビープ音のオン/オフ">BEEP:ON</button>
+        <button type="button" id="fullscreenBtn" class="crt-btn text-xs px-2.5 py-1" title="フルスクリーン表示切替">FULL</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メイン計器パネル領域 -->
+  <main class="z-10 flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 flex flex-col gap-4 justify-center">
+
+    <!-- 上段：メイン大型デジタル表示＋コントロールパネル -->
+    <section class="crt-box p-5 sm:p-8 flex flex-col items-center justify-between gap-5 relative overflow-hidden">
+      <!-- サブステータス行 -->
+      <div class="w-full flex flex-wrap items-center justify-between text-xs sm:text-sm gap-2" style="color: var(--crt-dim);">
+        <span id="modeHeaderLabel">MODE: REALTIME SYSTEM CLOCK</span>
+        <span id="dateSubLabel">----/--/-- (---)</span>
+      </div>
+
+      <!-- 大型メイン数値表示 -->
+      <div class="text-center my-1">
+        <div id="mainDigitalReadout" class="text-5xl sm:text-7xl md:text-8xl font-bold tracking-widest glow-text select-all leading-none">
+          00:00:00
+        </div>
+        <div id="subDigitalReadout" class="text-sm sm:text-lg mt-2 tracking-widest" style="color: var(--crt-dim);">
+          .000 SEC // UTC+09:00
+        </div>
+      </div>
+
+      <!-- LEDセグメント進行バー（秒経過 / タイマー残量 / 60秒サイクル） -->
+      <div class="w-full max-w-2xl space-y-1.5">
+        <div class="flex justify-between text-[11px]" style="color: var(--crt-dim);">
+          <span id="barLeftCaption">CYCLE PROGRESS</span>
+          <span id="barRightCaption">0%</span>
+        </div>
+        <div id="mainLedBar" class="led-bar-track"></div>
+      </div>
+
+      <!-- モード別操作コントロールエリア -->
+      <div id="modeControlsContainer" class="w-full max-w-2xl pt-2 border-t flex flex-wrap items-center justify-center gap-2.5" style="border-color: var(--crt-border);">
+        <!-- JavaScriptでモードに応じた操作UIを描画 -->
+      </div>
+    </section>
+
+    <!-- 下段：3連アナログ＆デジタル計器クラスター -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+      <!-- 計器1：アナログ針メーター（秒針 / 残り比率 / 負荷パルス） -->
+      <div class="crt-box p-4 flex flex-col items-center justify-between">
+        <div class="w-full flex justify-between items-center text-xs mb-1" style="color: var(--crt-dim);">
+          <span>GAUGE 01 // ANALOG SWEEP</span>
+          <span id="gauge1Numeric">00.0%</span>
+        </div>
+        <svg viewBox="0 0 200 110" class="w-full max-w-[230px] h-auto overflow-visible">
+          <!-- 目盛り弧 -->
+          <path d="M 20 92 A 80 80 0 0 1 180 92" fill="none" stroke="var(--crt-border)" stroke-width="6" stroke-linecap="round"/>
+          <path id="gauge1Arc" d="M 20 92 A 80 80 0 0 1 180 92" fill="none" stroke="var(--crt-main)" stroke-width="2.5" stroke-dasharray="251" stroke-dashoffset="251"/>
+          <!-- 目盛り刻み線 -->
+          <g id="gauge1Ticks" stroke="var(--crt-dim)" stroke-width="1.5"></g>
+          <!-- 針 -->
+          <g id="gauge1Needle" class="meter-needle">
+            <line x1="100" y1="92" x2="100" y2="22" stroke="var(--crt-main)" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="100" cy="92" r="5" fill="var(--crt-main)"/>
+          </g>
+          <text x="22" y="106" font-size="9" fill="var(--crt-dim)">0</text>
+          <text x="95" y="14" font-size="9" fill="var(--crt-dim)">50</text>
+          <text x="170" y="106" font-size="9" fill="var(--crt-dim)">100</text>
+        </svg>
+        <div class="text-[11px] tracking-wider mt-1" id="gauge1Caption" style="color: var(--crt-dim);">SECOND HARMONIC</div>
+      </div>
+
+      <!-- 計器2：砂時計・デュアルチャンバー残量計 -->
+      <div class="crt-box p-4 flex flex-col items-center justify-between">
+        <div class="w-full flex justify-between items-center text-xs mb-1" style="color: var(--crt-dim);">
+          <span>GAUGE 02 // SAND CHAMBER</span>
+          <span id="gauge2Numeric">50 / 50</span>
+        </div>
+        <svg viewBox="0 0 160 110" class="w-full max-w-[180px] h-auto">
+          <!-- 砂時計フレーム -->
+          <polygon points="40,12 120,12 84,54 120,98 40,98 76,54" fill="rgba(0,0,0,0.4)" stroke="var(--crt-main)" stroke-width="2"/>
+          <!-- 上部チャンバーの砂（クリップパスで高さ制御） -->
+          <defs>
+            <clipPath id="topSandClip">
+              <rect id="topSandRect" x="35" y="14" width="90" height="40"/>
+            </clipPath>
+            <clipPath id="botSandClip">
+              <rect id="botSandRect" x="35" y="56" width="90" height="40"/>
+            </clipPath>
+          </defs>
+          <polygon points="43,14 117,14 80,53" fill="var(--crt-main)" opacity="0.78" clip-path="url(#topSandClip)"/>
+          <polygon points="80,57 117,96 43,96" fill="var(--crt-main)" opacity="0.88" clip-path="url(#botSandClip)"/>
+          <!-- 落下する砂の細い線 -->
+          <line id="sandStreamLine" x1="80" y1="53" x2="80" y2="96" stroke="var(--crt-main)" stroke-width="1.5" stroke-dasharray="3,2"/>
+        </svg>
+        <div class="text-[11px] tracking-wider mt-1" id="gauge2Caption" style="color: var(--crt-dim);">MINUTE FLOW METER</div>
+      </div>
+
+      <!-- 計器3：波形＆パルスモニター（Canvas）＋作業メモ -->
+      <div class="crt-box p-4 flex flex-col justify-between gap-2">
+        <div class="w-full flex justify-between items-center text-xs" style="color: var(--crt-dim);">
+          <span>GAUGE 03 // PULSE SCOPE</span>
+          <span id="pulseStatusText">SYNC LOCKED</span>
+        </div>
+        <div class="w-full h-20 rounded-lg overflow-hidden border" style="border-color: var(--crt-border); background: rgba(0,0,0,0.5);">
+          <canvas id="scopeCanvas" class="w-full h-full block"></canvas>
+        </div>
+        <!-- ちょっとした作業ラベル入力（localStorage保存） -->
+        <div class="flex items-center gap-1.5 pt-1">
+          <span class="text-[11px] shrink-0" style="color: var(--crt-dim);">TAG:</span>
+          <input id="sessionTagInput" type="text" maxlength="28" placeholder="作業ラベルを入力..."
+            class="w-full bg-transparent border-b text-xs px-1 py-0.5 focus:outline-none"
+            style="border-color: var(--crt-border); color: var(--crt-main);">
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * レトロ画面・タイマー・時計・計器ディスプレイ
+     * - 時計（24時間 / 12時間切替、ミリ秒＆日付表示）
+     * - カウントダウンタイマー（プリセットボタン、1分/10秒微調整、終了アラームビープ）
+     * - ストップウォッチ（スタート/ストップ、ラップ記録、リセット）
+     * - 3種のビジュアル計器（アナログ針・砂時計チャンバー・オシロスコープ波形）連動
+     * - テーマ・走査線・音声・作業タグの localStorage 永続化
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'retro_gauge_clock_timer_v1';
+
+      // 保存状態の読み込み
+      const defaultState = {
+        mode: 'clock',        // 'clock' | 'timer' | 'stopwatch'
+        theme: 'green',       // 'green' | 'amber' | 'vfd'
+        scanlines: true,
+        sound: true,
+        use12Hour: false,
+        timerDurationSec: 300, // 初期5分
+        sessionTag: 'FOCUS SESSION'
+      };
+
+      let settings = loadSettings();
+
+      // ランタイム状態
+      const runtime = {
+        // タイマー用
+        timerRemainingMs: settings.timerDurationSec * 1000,
+        timerRunning: false,
+        timerLastTick: 0,
+        timerAlarmFired: false,
+        // ストップウォッチ用
+        swElapsedMs: 0,
+        swRunning: false,
+        swLastTick: 0,
+        swLaps: [],
+        // 波形スコープ用
+        wavePhase: 0,
+        lastSecondChime: -1
+      };
+
+      // DOM要素参照
+      const crtOverlay = document.getElementById('crtOverlay');
+      const modeTabs = document.querySelectorAll('.mode-tab');
+      const themeBtns = document.querySelectorAll('.theme-btn');
+      const scanlineToggleBtn = document.getElementById('scanlineToggleBtn');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+      const modeHeaderLabel = document.getElementById('modeHeaderLabel');
+      const dateSubLabel = document.getElementById('dateSubLabel');
+      const mainDigitalReadout = document.getElementById('mainDigitalReadout');
+      const subDigitalReadout = document.getElementById('subDigitalReadout');
+      const barLeftCaption = document.getElementById('barLeftCaption');
+      const barRightCaption = document.getElementById('barRightCaption');
+      const mainLedBar = document.getElementById('mainLedBar');
+      const modeControlsContainer = document.getElementById('modeControlsContainer');
+
+      // 計器DOM
+      const gauge1Numeric = document.getElementById('gauge1Numeric');
+      const gauge1Arc = document.getElementById('gauge1Arc');
+      const gauge1Needle = document.getElementById('gauge1Needle');
+      const gauge1Caption = document.getElementById('gauge1Caption');
+      const gauge1Ticks = document.getElementById('gauge1Ticks');
+
+      const gauge2Numeric = document.getElementById('gauge2Numeric');
+      const topSandRect = document.getElementById('topSandRect');
+      const botSandRect = document.getElementById('botSandRect');
+      const sandStreamLine = document.getElementById('sandStreamLine');
+      const gauge2Caption = document.getElementById('gauge2Caption');
+
+      const scopeCanvas = document.getElementById('scopeCanvas');
+      const scopeCtx = scopeCanvas.getContext('2d');
+      const pulseStatusText = document.getElementById('pulseStatusText');
+      const sessionTagInput = document.getElementById('sessionTagInput');
+
+      // ==========================================
+      // 永続化・サウンド（Web Audio API）
+      // ==========================================
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...defaultState };
+          return { ...defaultState, ...JSON.parse(raw) };
+        } catch (e) {
+          return { ...defaultState };
+        }
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        } catch (e) {}
+      }
+
+      let audioCtx = null;
+      function playBeep(freq = 880, duration = 0.08, type = 'square', gainVal = 0.06) {
+        if (!settings.sound) return;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      function playAlarmSequence() {
+        if (!settings.sound) return;
+        [0, 140, 280, 520, 660].forEach((delay, idx) => {
+          setTimeout(() => playBeep(idx % 2 === 0 ? 1046 : 1318, 0.11, 'square', 0.08), delay);
+        });
+      }
+
+      // ==========================================
+      // 初期化・UI構築
+      // ==========================================
+
+      function initLedBarAndTicks() {
+        // 24セグメントLEDバー生成
+        mainLedBar.innerHTML = '';
+        for (let i = 0; i < 24; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'led-cell';
+          mainLedBar.appendChild(cell);
+        }
+
+        // アナログメーター目盛り刻み線
+        gauge1Ticks.innerHTML = '';
+        for (let i = 0; i <= 10; i++) {
+          const deg = -90 + i * 18;
+          const rad = (deg * Math.PI) / 180;
+          const r1 = i % 5 === 0 ? 66 : 70;
+          const r2 = 76;
+          const x1 = 100 + Math.sin(rad) * r1;
+          const y1 = 92 - Math.cos(rad) * r1;
+          const x2 = 100 + Math.sin(rad) * r2;
+          const y2 = 92 - Math.cos(rad) * r2;
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', x1.toFixed(1));
+          line.setAttribute('y1', y1.toFixed(1));
+          line.setAttribute('x2', x2.toFixed(1));
+          line.setAttribute('y2', y2.toFixed(1));
+          gauge1Ticks.appendChild(line);
+        }
+      }
+
+      function applyThemeAndDisplayOptions() {
+        document.body.className = `theme-${settings.theme}`;
+        themeBtns.forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.theme === settings.theme);
+        });
+
+        crtOverlay.classList.toggle('off', !settings.scanlines);
+        scanlineToggleBtn.textContent = settings.scanlines ? 'SCAN:ON' : 'SCAN:OFF';
+        soundToggleBtn.textContent = settings.sound ? 'BEEP:ON' : 'BEEP:OFF';
+        sessionTagInput.value = settings.sessionTag || '';
+      }
+
+      function switchMode(newMode) {
+        settings.mode = newMode;
+        saveSettings();
+        mainDigitalReadout.classList.remove('alarm-active');
+
+        modeTabs.forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.mode === newMode);
+        });
+
+        renderModeControls();
+        playBeep(660, 0.05, 'triangle', 0.05);
+      }
+
+      /**
+       * モード別の下部操作ボタン群を描画
+       */
+      function renderModeControls() {
+        modeControlsContainer.innerHTML = '';
+
+        if (settings.mode === 'clock') {
+          modeHeaderLabel.textContent = 'MODE: REALTIME SYSTEM CLOCK';
+          gauge1Caption.textContent = 'SECOND HARMONIC (0-60s)';
+          gauge2Caption.textContent = 'MINUTE SAND CHAMBER';
+
+          const fmtBtn = document.createElement('button');
+          fmtBtn.type = 'button';
+          fmtBtn.className = 'crt-btn';
+          fmtBtn.textContent = settings.use12Hour ? 'FORMAT: 12H (AM/PM)' : 'FORMAT: 24H';
+          fmtBtn.addEventListener('click', () => {
+            settings.use12Hour = !settings.use12Hour;
+            saveSettings();
+            renderModeControls();
+            playBeep(740, 0.04);
+          });
+
+          const chimeInfo = document.createElement('span');
+          chimeInfo.className = 'text-xs px-2';
+          chimeInfo.style.color = 'var(--crt-dim)';
+          chimeInfo.textContent = '※ 正時（00分00秒）に電子時報チャイムが鳴ります';
+
+          modeControlsContainer.appendChild(fmtBtn);
+          modeControlsContainer.appendChild(chimeInfo);
+
+        } else if (settings.mode === 'timer') {
+          modeHeaderLabel.textContent = 'MODE: COUNTDOWN CHRONOMETER';
+          gauge1Caption.textContent = 'REMAINING RATIO';
+          gauge2Caption.textContent = 'SAND LEVEL INDICATOR';
+
+          // プリセットボタン群
+          const presets = [
+            { label: '1 MIN', sec: 60 },
+            { label: '3 MIN', sec: 180 },
+            { label: '5 MIN', sec: 300 },
+            { label: '15 MIN', sec: 900 },
+            { label: '25 MIN', sec: 1500 }
+          ];
+          presets.forEach((p) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'crt-btn text-xs';
+            b.textContent = p.label;
+            b.addEventListener('click', () => {
+              runtime.timerRunning = false;
+              runtime.timerAlarmFired = false;
+              mainDigitalReadout.classList.remove('alarm-active');
+              settings.timerDurationSec = p.sec;
+              runtime.timerRemainingMs = p.sec * 1000;
+              saveSettings();
+              renderModeControls();
+              playBeep(580, 0.04);
+            });
+            modeControlsContainer.appendChild(b);
+          });
+
+          // +1分 / +10秒 微調整
+          const plusMinBtn = document.createElement('button');
+          plusMinBtn.type = 'button';
+          plusMinBtn.className = 'crt-btn text-xs';
+          plusMinBtn.textContent = '+1m';
+          plusMinBtn.addEventListener('click', () => adjustTimerSeconds(60));
+
+          const plusTenBtn = document.createElement('button');
+          plusTenBtn.type = 'button';
+          plusTenBtn.className = 'crt-btn text-xs';
+          plusTenBtn.textContent = '+10s';
+          plusTenBtn.addEventListener('click', () => adjustTimerSeconds(10));
+
+          // スタート/一時停止
+          const startStopBtn = document.createElement('button');
+          startStopBtn.type = 'button';
+          startStopBtn.className = `crt-btn font-bold ${runtime.timerRunning ? 'active' : ''}`;
+          startStopBtn.textContent = runtime.timerRunning ? 'PAUSE // 停止' : 'START // 開始';
+          startStopBtn.addEventListener('click', () => {
+            if (runtime.timerRemainingMs <= 0) {
+              runtime.timerRemainingMs = settings.timerDurationSec * 1000;
+            }
+            runtime.timerRunning = !runtime.timerRunning;
+            runtime.timerLastTick = performance.now();
+            runtime.timerAlarmFired = false;
+            mainDigitalReadout.classList.remove('alarm-active');
+            renderModeControls();
+            playBeep(runtime.timerRunning ? 880 : 440, 0.06);
+          });
+
+          // リセット
+          const resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.className = 'crt-btn';
+          resetBtn.textContent = 'RESET';
+          resetBtn.addEventListener('click', () => {
+            runtime.timerRunning = false;
+            runtime.timerAlarmFired = false;
+            mainDigitalReadout.classList.remove('alarm-active');
+            runtime.timerRemainingMs = settings.timerDurationSec * 1000;
+            renderModeControls();
+            playBeep(390, 0.05);
+          });
+
+          modeControlsContainer.appendChild(plusMinBtn);
+          modeControlsContainer.appendChild(plusTenBtn);
+          modeControlsContainer.appendChild(startStopBtn);
+          modeControlsContainer.appendChild(resetBtn);
+
+        } else if (settings.mode === 'stopwatch') {
+          modeHeaderLabel.textContent = 'MODE: PRECISION STOPWATCH';
+          gauge1Caption.textContent = '60-SEC ROTATION';
+          gauge2Caption.textContent = 'ACCUMULATOR FLOW';
+
+          const startBtn = document.createElement('button');
+          startBtn.type = 'button';
+          startBtn.className = `crt-btn font-bold ${runtime.swRunning ? 'active' : ''}`;
+          startBtn.textContent = runtime.swRunning ? 'STOP // 停止' : 'START // 計測開始';
+          startBtn.addEventListener('click', () => {
+            runtime.swRunning = !runtime.swRunning;
+            runtime.swLastTick = performance.now();
+            renderModeControls();
+            playBeep(runtime.swRunning ? 880 : 440, 0.06);
+          });
+
+          const lapBtn = document.createElement('button');
+          lapBtn.type = 'button';
+          lapBtn.className = 'crt-btn';
+          lapBtn.textContent = 'LAP // 記録';
+          lapBtn.addEventListener('click', () => {
+            if (runtime.swElapsedMs <= 0) return;
+            runtime.swLaps.unshift(formatElapsed(runtime.swElapsedMs));
+            if (runtime.swLaps.length > 4) runtime.swLaps.pop();
+            renderModeControls();
+            playBeep(1046, 0.05);
+          });
+
+          const resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.className = 'crt-btn';
+          resetBtn.textContent = 'RESET';
+          resetBtn.addEventListener('click', () => {
+            runtime.swRunning = false;
+            runtime.swElapsedMs = 0;
+            runtime.swLaps = [];
+            renderModeControls();
+            playBeep(390, 0.05);
+          });
+
+          modeControlsContainer.appendChild(startBtn);
+          modeControlsContainer.appendChild(lapBtn);
+          modeControlsContainer.appendChild(resetBtn);
+
+          if (runtime.swLaps.length > 0) {
+            const lapDisplay = document.createElement('div');
+            lapDisplay.className = 'w-full text-center text-xs pt-1';
+            lapDisplay.style.color = 'var(--crt-dim)';
+            lapDisplay.textContent = 'LAPS: ' + runtime.swLaps.map((t, i) => `#${runtime.swLaps.length - i} [${t}]`).join('  ');
+            modeControlsContainer.appendChild(lapDisplay);
+          }
+        }
+      }
+
+      function adjustTimerSeconds(deltaSec) {
+        runtime.timerAlarmFired = false;
+        mainDigitalReadout.classList.remove('alarm-active');
+        if (!runtime.timerRunning) {
+          settings.timerDurationSec = Math.max(10, settings.timerDurationSec + deltaSec);
+          runtime.timerRemainingMs = settings.timerDurationSec * 1000;
+          saveSettings();
+        } else {
+          runtime.timerRemainingMs = Math.max(0, runtime.timerRemainingMs + deltaSec * 1000);
+        }
+        playBeep(660, 0.04);
+      }
+
+      // ==========================================
+      // フォーマット＆計器更新処理
+      // ==========================================
+
+      function pad2(n) {
+        return String(Math.floor(n)).padStart(2, '0');
+      }
+
+      function formatElapsed(ms) {
+        const totalSec = Math.floor(ms / 1000);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        const centis = Math.floor((ms % 1000) / 10);
+        return `${pad2(mins)}:${pad2(secs)}.${pad2(centis)}`;
+      }
+
+      function updateLedBar(ratio, warnThreshold = 0.85, invertWarn = false) {
+        const clamped = Math.max(0, Math.min(1, ratio));
+        const litCount = Math.round(clamped * 24);
+        const cells = mainLedBar.children;
+        for (let i = 0; i < 24; i++) {
+          const isLit = i < litCount;
+          const isWarn = invertWarn ? clamped <= warnThreshold : (i / 24) >= warnThreshold;
+          cells[i].className = `led-cell ${isLit ? 'lit' : ''} ${isLit && isWarn ? 'warn' : ''}`;
+        }
+      }
+
+      function updateAnalogAndSandGauges(ratio, isFlowing) {
+        const clamped = Math.max(0, Math.min(1, ratio));
+
+        // 1. アナログ針（-90度〜+90度）
+        const angle = -90 + clamped * 180;
+        gauge1Needle.style.transform = `rotate(${angle.toFixed(1)}deg)`;
+        const dashOffset = 251 * (1 - clamped);
+        gauge1Arc.setAttribute('stroke-dashoffset', dashOffset.toFixed(1));
+        gauge1Numeric.textContent = `${(clamped * 100).toFixed(1)}%`;
+
+        // 2. 砂時計チャンバー（上部残量・下部堆積）
+        const topH = 40 * clamped;
+        const topY = 54 - topH;
+        topSandRect.setAttribute('y', topY.toFixed(1));
+        topSandRect.setAttribute('height', topH.toFixed(1));
+
+        const botH = 40 * (1 - clamped);
+        const botY = 96 - botH;
+        botSandRect.setAttribute('y', botY.toFixed(1));
+        botSandRect.setAttribute('height', botH.toFixed(1));
+
+        sandStreamLine.style.opacity = isFlowing && clamped > 0.005 ? '0.85' : '0';
+      }
+
+      function drawPulseScope(nowMs, activityLevel) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = scopeCanvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        if (scopeCanvas.width !== Math.floor(rect.width * dpr)) {
+          scopeCanvas.width = Math.floor(rect.width * dpr);
+          scopeCanvas.height = Math.floor(rect.height * dpr);
+        }
+
+        const w = scopeCanvas.width;
+        const h = scopeCanvas.height;
+        scopeCtx.clearRect(0, 0, w, h);
+
+        const styles = getComputedStyle(document.body);
+        const mainColor = styles.getPropertyValue('--crt-main').trim() || '#39ff7a';
+        const dimColor = styles.getPropertyValue('--crt-border').trim() || '#194226';
+
+        // 背景グリッド線
+        scopeCtx.strokeStyle = dimColor;
+        scopeCtx.lineWidth = 1;
+        scopeCtx.beginPath();
+        scopeCtx.moveTo(0, h * 0.5);
+        scopeCtx.lineTo(w, h * 0.5);
+        scopeCtx.moveTo(w * 0.5, 0);
+        scopeCtx.lineTo(w * 0.5, h);
+        scopeCtx.stroke();
+
+        // 波形描画
+        runtime.wavePhase += 0.07 + activityLevel * 0.12;
+        scopeCtx.strokeStyle = mainColor;
+        scopeCtx.lineWidth = 2 * dpr;
+        scopeCtx.beginPath();
+
+        const midY = h * 0.5;
+        const amp = (h * 0.34) * (0.35 + activityLevel * 0.65);
+
+        for (let x = 0; x <= w; x += 3) {
+          const normX = x / w;
+          const envelope = Math.sin(normX * Math.PI);
+          const wave =
+            Math.sin(normX * 14 + runtime.wavePhase) * 0.65 +
+            Math.sin(normX * 31 - runtime.wavePhase * 1.7) * 0.35;
+          const y = midY + wave * amp * envelope;
+          if (x === 0) scopeCtx.moveTo(x, y);
+          else scopeCtx.lineTo(x, y);
+        }
+        scopeCtx.stroke();
+      }
+
+      // ==========================================
+      // メインフレーム更新ループ
+      // ==========================================
+
+      function updateFrame(nowMs) {
+        const nowDate = new Date();
+        const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+        dateSubLabel.textContent = `${nowDate.getFullYear()}/${pad2(nowDate.getMonth() + 1)}/${pad2(nowDate.getDate())} (${days[nowDate.getDay()]})`;
+
+        if (settings.mode === 'clock') {
+          let hours = nowDate.getHours();
+          const mins = nowDate.getMinutes();
+          const secs = nowDate.getSeconds();
+          const ms = nowDate.getMilliseconds();
+
+          // 正時（00分00秒）チャイム
+          if (mins === 0 && secs === 0 && runtime.lastSecondChime !== hours) {
+            runtime.lastSecondChime = hours;
+            playBeep(880, 0.18, 'sine', 0.08);
+          }
+
+          let ampm = '';
+          if (settings.use12Hour) {
+            ampm = hours >= 12 ? ' PM' : ' AM';
+            hours = hours % 12 || 12;
+          }
+
+          mainDigitalReadout.textContent = `${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
+          subDigitalReadout.textContent = `.${String(ms).padStart(3, '0')}${ampm} // LOCAL SYSTEM TIME`;
+
+          const secRatio = (secs + ms / 1000) / 60;
+          barLeftCaption.textContent = '60-SEC CYCLE';
+          barRightCaption.textContent = `${secs}s / 60s`;
+          updateLedBar(secRatio, 0.85, false);
+
+          // 砂時計は1分間の残量を表示
+          updateAnalogAndSandGauges(1 - secRatio, true);
+          gauge2Numeric.textContent = `${60 - secs}s LEFT`;
+          pulseStatusText.textContent = '1Hz CRYSTAL SYNC';
+          drawPulseScope(nowMs, 0.45);
+
+        } else if (settings.mode === 'timer') {
+          if (runtime.timerRunning) {
+            const dt = nowMs - runtime.timerLastTick;
+            runtime.timerLastTick = nowMs;
+            runtime.timerRemainingMs = Math.max(0, runtime.timerRemainingMs - dt);
+
+            if (runtime.timerRemainingMs === 0 && !runtime.timerAlarmFired) {
+              runtime.timerRunning = false;
+              runtime.timerAlarmFired = true;
+              mainDigitalReadout.classList.add('alarm-active');
+              playAlarmSequence();
+              renderModeControls();
+            }
+          }
+
+          const remMs = runtime.timerRemainingMs;
+          const totalDurationMs = Math.max(1000, settings.timerDurationSec * 1000);
+          const totalSec = Math.ceil(remMs / 1000);
+          const h = Math.floor(totalSec / 3600);
+          const m = Math.floor((totalSec % 3600) / 60);
+          const s = totalSec % 60;
+
+          mainDigitalReadout.textContent = h > 0 ? `${pad2(h)}:${pad2(m)}:${pad2(s)}` : `${pad2(m)}:${pad2(s)}`;
+          subDigitalReadout.textContent = runtime.timerRunning
+            ? 'COUNTDOWN ACTIVE // RUNNING'
+            : (remMs === 0 ? 'TIME UP // SEQUENCE COMPLETE' : 'STANDBY // READY');
+
+          const ratio = remMs / totalDurationMs;
+          barLeftCaption.textContent = 'REMAINING ENERGY';
+          barRightCaption.textContent = `${Math.round(ratio * 100)}%`;
+          updateLedBar(ratio, 0.2, true);
+
+          updateAnalogAndSandGauges(ratio, runtime.timerRunning);
+          gauge2Numeric.textContent = `${Math.round(ratio * 100)}%`;
+          pulseStatusText.textContent = runtime.timerRunning ? 'COUNTDOWN LOCK' : 'IDLE';
+          drawPulseScope(nowMs, runtime.timerRunning ? 0.95 : 0.15);
+
+        } else if (settings.mode === 'stopwatch') {
+          if (runtime.swRunning) {
+            const dt = nowMs - runtime.swLastTick;
+            runtime.swLastTick = nowMs;
+            runtime.swElapsedMs += dt;
+          }
+
+          const elMs = runtime.swElapsedMs;
+          const totalSec = Math.floor(elMs / 1000);
+          const h = Math.floor(totalSec / 3600);
+          const m = Math.floor((totalSec % 3600) / 60);
+          const s = totalSec % 60;
+          const centis = Math.floor((elMs % 1000) / 10);
+
+          mainDigitalReadout.textContent = h > 0 ? `${pad2(h)}:${pad2(m)}:${pad2(s)}` : `${pad2(m)}:${pad2(s)}.${pad2(centis)}`;
+          subDigitalReadout.textContent = runtime.swRunning ? 'CHRONOGRAPH RUNNING' : 'CHRONOGRAPH PAUSED';
+
+          const cycleRatio = ((elMs / 1000) % 60) / 60;
+          barLeftCaption.textContent = '60-SEC SWEEP';
+          barRightCaption.textContent = `${(elMs / 1000).toFixed(1)}s`;
+          updateLedBar(cycleRatio, 0.9, false);
+
+          updateAnalogAndSandGauges(cycleRatio, runtime.swRunning);
+          gauge2Numeric.textContent = `LAP ${runtime.swLaps.length}`;
+          pulseStatusText.textContent = runtime.swRunning ? 'HIGH-RES TICK' : 'HOLD';
+          drawPulseScope(nowMs, runtime.swRunning ? 0.85 : 0.1);
+        }
+
+        requestAnimationFrame(updateFrame);
+      }
+
+      // ==========================================
+      // イベントリスナー設定
+      // ==========================================
+
+      modeTabs.forEach((btn) => {
+        btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+      });
+
+      themeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          settings.theme = btn.dataset.theme;
+          saveSettings();
+          applyThemeAndDisplayOptions();
+          playBeep(780, 0.04);
+        });
+      });
+
+      scanlineToggleBtn.addEventListener('click', () => {
+        settings.scanlines = !settings.scanlines;
+        saveSettings();
+        applyThemeAndDisplayOptions();
+      });
+
+      soundToggleBtn.addEventListener('click', () => {
+        settings.sound = !settings.sound;
+        saveSettings();
+        applyThemeAndDisplayOptions();
+        if (settings.sound) playBeep(880, 0.06);
+      });
+
+      fullscreenBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      sessionTagInput.addEventListener('input', (e) => {
+        settings.sessionTag = e.target.value;
+        saveSettings();
+      });
+
+      // 起動初期化
+      initLedBarAndTicks();
+      applyThemeAndDisplayOptions();
+      switchMode(settings.mode);
+      requestAnimationFrame(updateFrame);
+    })();
+  </script>
+</body>
+</html>
